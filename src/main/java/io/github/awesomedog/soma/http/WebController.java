@@ -1,6 +1,9 @@
 package io.github.awesomedog.soma.http;
 
+import io.github.awesomedog.soma.app.common.AppException;
 import io.github.awesomedog.soma.app.ports.ConfigStore;
+import io.github.awesomedog.soma.app.ports.WorkspaceIndex;
+import io.github.awesomedog.soma.domain.document.DocumentPath;
 import io.github.awesomedog.soma.exec.ActiveWorkspace;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
@@ -12,7 +15,6 @@ import io.micronaut.scheduling.annotation.ExecuteOn;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Locale;
 
@@ -23,10 +25,13 @@ public final class WebController {
       MediaType.of(MediaType.TEXT_PLAIN + "; charset=" + StandardCharsets.UTF_8.name());
   private final ConfigStore configStore;
   private final ActiveWorkspace workspace;
+  private final WorkspaceIndex workspaceIndex;
 
-  public WebController(ConfigStore configStore, ActiveWorkspace workspace) {
+  public WebController(
+      ConfigStore configStore, ActiveWorkspace workspace, WorkspaceIndex workspaceIndex) {
     this.configStore = configStore;
     this.workspace = workspace;
+    this.workspaceIndex = workspaceIndex;
   }
 
   @Get(uri = "/assets/{project}/{+path}", produces = MediaType.ALL)
@@ -40,10 +45,17 @@ public final class WebController {
       return HttpResponse.notFound();
     }
 
-    var projectRoot = configuredProject.orElseThrow().root();
+    var projectConfig = configuredProject.orElseThrow();
+    var projectRoot = projectConfig.root();
     final Path resolvedFile;
     try {
-      var requestedFilePath = projectRoot.resolve(path).normalize();
+      var documentPath = new DocumentPath(path).value();
+      if (workspaceIndex
+          .findDocument(workspace.dbFile(), projectConfig.name().value(), documentPath, 0)
+          .isEmpty()) {
+        return HttpResponse.notFound();
+      }
+      var requestedFilePath = projectRoot.resolve(documentPath).normalize();
       if (!requestedFilePath.startsWith(projectRoot)) {
         return HttpResponse.notFound();
       }
@@ -53,7 +65,7 @@ public final class WebController {
       if (!resolvedFile.startsWith(realProjectRoot) || !Files.isRegularFile(resolvedFile)) {
         return HttpResponse.notFound();
       }
-    } catch (IOException | InvalidPathException | SecurityException e) {
+    } catch (IOException | SecurityException | IllegalArgumentException | AppException e) {
       return HttpResponse.notFound();
     }
     var file = resolvedFile.toFile();

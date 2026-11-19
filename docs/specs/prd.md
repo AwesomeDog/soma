@@ -420,8 +420,10 @@ soma server http --auto-sync
 GET /                         # Single-file built-in web interface (search, projects, status, documents);
                               # calls the RPC endpoint — no second command contract
 GET /health                   # Health check
-GET /assets/{project}/{path}  # Serves a raw binary file under a project root for the built-in web interface
+GET /assets/{project}/{path}  # Serves an indexed document under a project root for the built-in web interface
 ```
+
+Only indexed paths are served; files added after the last sync return 404 until `soma sync` runs.
 
 Health response:
 
