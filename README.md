@@ -18,6 +18,10 @@
   <a href="https://github.com/AwesomeDog/soma/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/AwesomeDog/soma?style=social"></a>
 </p>
 
+<p align="center">
+  If Soma is useful to you, please <a href="https://github.com/AwesomeDog/soma">star it on GitHub</a> — it helps others discover the project.
+</p>
+
 ---
 
 **Soma is a local knowledge-base search engine that actually understands your material.**
