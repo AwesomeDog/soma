@@ -25,7 +25,7 @@ public final class LlamaRuntime {
   private static final String SERVER_ARTIFACT_ID = "llama-server";
   private static final int PORT_START = 8088;
   private static final int PORT_END = 8187;
-  private static final int MAX_LOADED_MODELS = 5;
+  private static final int MAX_LOADED_MODELS = 4;
 
   private final ManagedArtifacts managedArtifacts;
   private final ManagedProcesses managedProcesses;
@@ -153,8 +153,7 @@ public final class LlamaRuntime {
         batch-size = 2048
         ubatch-size = 2048
         """),
-    VISION("vision", "vision-mmproj", "ctx-size = 32768\n"),
-    OCR_CLEANUP("ocr-cleanup", null, "ctx-size = 16384\n");
+    VISION("vision", "vision-mmproj", "ctx-size = 32768\n");
 
     private final String artifactId;
     private final String projectorArtifactId;

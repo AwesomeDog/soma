@@ -17,6 +17,10 @@ java -jar ./target/soma-0.1.0-SNAPSHOT.jar --help
 java -jar ./target/soma-0.1.0-SNAPSHOT.jar status
 ```
 
+## Evaluation fixtures
+
+OCR benchmarks: [CC-OCR](https://huggingface.co/datasets/wulipc/CC-OCR), `multi_scene_ocr` split (images with text ground truth).
+
 ## Rules
 
 - No unrequested abstractions: no interface with one implementation, no factory for one product, no config for a value that never changes.

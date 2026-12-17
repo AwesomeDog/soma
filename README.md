@@ -512,8 +512,7 @@ The local search pipeline relies on model releases and quantizations from
 [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp),
 [EmbeddingGemma](https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF),
 [QMD Query Expansion](https://huggingface.co/tobil/qmd-query-expansion-1.7B-gguf),
-[Qwen3 Reranker](https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF),
-[Qwen3-4B-Instruct](https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF), and
+[Qwen3 Reranker](https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF), and
 [Qwen3-VL](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF). Thanks to their authors, maintainers and publishers
 for making private, local-first search possible.
 

@@ -37,7 +37,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -59,46 +58,16 @@ public final class ManagedContentExtractor implements ContentExtractor {
   private static final String PANDOC_ARTIFACT = "pandoc";
   private static final List<String> PANDOC_ARTIFACTS = List.of(PANDOC_ARTIFACT);
 
-  private static final int MAX_OCR_CLEANUP_INPUT_CHARS = 8_000;
-  private static final int MAX_OCR_CLEANUP_OUTPUT_TOKENS = 2_048;
-  private static final int MIN_CLEANED_OCR_CHARS = 1;
-  private static final int MIN_CLEANED_OCR_LENGTH_DIVISOR = 4;
-  private static final int MAX_CLEANED_OCR_LENGTH_MULTIPLIER = 3;
-  private static final int MAX_CLEANED_OCR_EXTRA_CHARS = 200;
   static final int MAX_IMAGE_SOURCE_BYTES = 32 * 1024 * 1024;
   private static final int MAX_DIRECT_VISION_IMAGE_BYTES = 10 * 1024 * 1024;
   private static final String VISION_IMAGE_SCALE_FILTER =
       "scale='min(2048,iw)':'min(2048,ih)':"
           + "force_original_aspect_ratio=decrease:force_divisible_by=2";
   private static final List<String> VISION_ARTIFACTS = ModelRole.VISION.runtimeArtifactIds();
-  private static final List<String> OCR_ARTIFACTS =
-      Stream.concat(Stream.of("rapidocr"), ModelRole.OCR_CLEANUP.runtimeArtifactIds().stream())
-          .toList();
+  private static final List<String> OCR_ARTIFACTS = List.of("rapidocr");
   private static final String VISION_PROMPT =
       "Describe this image for document search. Focus on visible text, objects, layout, "
           + "diagrams, screenshots, charts, and labels. Return concise searchable prose.";
-  private static final String OCR_CLEANUP_PROMPT =
-      """
-      You are an expert OCR text post-processing engine. Your task is to clean and format raw OCR text that may contain English, Chinese, or a mix of both.
-
-      ### CORE RULES:
-      1. English Words: Insert missing spaces between concatenated English words (e.g., "UnitedKingdom" -> "United Kingdom", "Whatif" -> "What if").
-      2. Chinese Text: DO NOT add spaces between Chinese characters. Remove unnecessary spaces within Chinese sentences.
-      3. Mixed Text: Add exactly ONE space between Chinese characters and English words/numbers for better readability (e.g., "今天学习Python3" -> "今天学习 Python3").
-      4. Line Breaks: Remove unnatural line breaks (hard returns) that split a single sentence or paragraph. Keep intentional paragraph breaks.
-      5. Punctuation:
-         - Use full-width punctuation (，。！？) for Chinese context.
-         - Use half-width punctuation (, . ! ?) followed by a space for English context.
-         - Fix mismatched quotes and brackets.
-      6. OCR Noise: Fix obvious OCR character misrecognitions (e.g., '0' vs 'O', '1' vs 'l', '己' vs '已') ONLY when the context makes the error 100% obvious. Otherwise, keep the original character.
-
-      ### STRICT CONSTRAINTS:
-      - DO NOT rewrite, summarize, translate, or polish the text.
-      - DO NOT change the original meaning or tone.
-      - DO NOT add any conversational filler (e.g., "Here is the result:", "Sure").
-      - Output ONLY the cleaned raw text. No markdown formatting (no ```text blocks).
-      """;
-
   private static final String MEDIA_CACHE_OPERATION = "media.transcribe";
   private static final String FFMPEG_ARTIFACT = "ffmpeg";
   private static final String WHISPER_ARTIFACT = "whisper";
@@ -322,7 +291,7 @@ public final class ManagedContentExtractor implements ContentExtractor {
     var bytes = readImageSourceBytes(source);
     var sourceHash = Hashing.sha256Hex(bytes);
     var vision = describeImage(source, bytes, sourceHash);
-    var ocr = readAndCleanOcr(bytes, sourceHash);
+    var ocr = readOcrText(bytes, sourceHash);
     var sections = new ArrayList<String>(2);
     if (!vision.isBlank()) {
       sections.add(vision);
@@ -409,15 +378,14 @@ public final class ManagedContentExtractor implements ContentExtractor {
     }
   }
 
-  private String readAndCleanOcr(byte[] bytes, String sourceHash) {
+  private String readOcrText(byte[] bytes, String sourceHash) {
     var recipeId = ocrRecipeId();
     var cached =
         cache.read("ocr.text", recipeId, sourceHash).filter(value -> value.equals(value.strip()));
     if (cached.isPresent()) {
       return cached.get();
     }
-    var rawOcr = readOcr(bytes);
-    var ocr = rawOcr.isBlank() ? "" : cleanOcr(rawOcr).strip();
+    var ocr = readOcr(bytes);
     cache.write("ocr.text", recipeId, sourceHash, ocr);
     return ocr;
   }
@@ -436,20 +404,7 @@ public final class ManagedContentExtractor implements ContentExtractor {
 
   private String ocrRecipeId() {
     return RecipeId.of(
-        "image.ocr",
-        "v1",
-        "raw-response-parser=v1",
-        OCR_CLEANUP_PROMPT,
-        "model=" + ModelRole.OCR_CLEANUP.apiName(),
-        "temperature=0.1",
-        "top_p=0.9",
-        "input_chars=" + MAX_OCR_CLEANUP_INPUT_CHARS,
-        "output_tokens=" + MAX_OCR_CLEANUP_OUTPUT_TOKENS,
-        "minimum_chars=" + MIN_CLEANED_OCR_CHARS,
-        "minimum_length_divisor=" + MIN_CLEANED_OCR_LENGTH_DIVISOR,
-        "maximum_length_multiplier=" + MAX_CLEANED_OCR_LENGTH_MULTIPLIER,
-        "maximum_extra_chars=" + MAX_CLEANED_OCR_EXTRA_CHARS,
-        artifactRecipeId(OCR_ARTIFACTS));
+        "image.ocr", "v1", "raw-response-parser=v1", artifactRecipeId(OCR_ARTIFACTS));
   }
 
   private String readOcr(byte[] bytes) {
@@ -471,30 +426,6 @@ public final class ManagedContentExtractor implements ContentExtractor {
       }
     }
     return String.join("\n", texts);
-  }
-
-  private String cleanOcr(String rawText) {
-    var input =
-        rawText.length() > MAX_OCR_CLEANUP_INPUT_CHARS
-            ? rawText.substring(0, MAX_OCR_CLEANUP_INPUT_CHARS)
-            : rawText;
-    var request =
-        Map.of(
-            "model",
-            ModelRole.OCR_CLEANUP.apiName(),
-            "temperature",
-            0.1,
-            "top_p",
-            0.9,
-            "max_tokens",
-            MAX_OCR_CLEANUP_OUTPUT_TOKENS,
-            "messages",
-            List.of(
-                Map.of("role", "system", "content", OCR_CLEANUP_PROMPT),
-                Map.of("role", "user", "content", input)));
-    var candidate =
-        chatText(postLlama("/v1/chat/completions", request, "OCR cleanup"), "OCR cleanup");
-    return safeCleanedOcr(rawText, input, candidate);
   }
 
   private String postLlama(String path, Object payload, String operation) {
@@ -564,49 +495,6 @@ public final class ManagedContentExtractor implements ContentExtractor {
 
   private AppException invalidRuntimeResponse(String operation) {
     return operationFailed("Managed runtime returned an invalid response for " + operation + ".");
-  }
-
-  private String safeCleanedOcr(String original, String input, String candidate) {
-    var cleaned = candidate == null ? "" : candidate.trim();
-    cleaned = stripConversationalPrefix(cleaned).trim();
-    cleaned = stripMarkdownFence(cleaned).trim();
-    cleaned = stripConversationalPrefix(cleaned).trim();
-    if (cleaned.isBlank()
-        || cleaned.length()
-            < Math.max(
-                MIN_CLEANED_OCR_CHARS, input.trim().length() / MIN_CLEANED_OCR_LENGTH_DIVISOR)
-        || cleaned.length()
-            > input.length() * (long) MAX_CLEANED_OCR_LENGTH_MULTIPLIER
-                + MAX_CLEANED_OCR_EXTRA_CHARS) {
-      return original;
-    }
-    return original.length() > input.length()
-        ? cleaned + original.substring(input.length())
-        : cleaned;
-  }
-
-  private String stripMarkdownFence(String text) {
-    var trimmed = text.trim();
-    if (!trimmed.startsWith("```")) {
-      return trimmed;
-    }
-    var firstNewline = trimmed.indexOf('\n');
-    var lastFence = trimmed.lastIndexOf("```");
-    return firstNewline >= 0 && lastFence > firstNewline
-        ? trimmed.substring(firstNewline + 1, lastFence).trim()
-        : trimmed;
-  }
-
-  private String stripConversationalPrefix(String text) {
-    var trimmed = text.trim();
-    var lower = trimmed.toLowerCase(Locale.ROOT);
-    for (var prefix :
-        List.of("here is the result:", "here's the result:", "sure:", "sure,", "result:")) {
-      if (lower.startsWith(prefix)) {
-        return trimmed.substring(prefix.length()).trim();
-      }
-    }
-    return trimmed;
   }
 
   private String imageMediaType(byte[] bytes) {

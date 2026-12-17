@@ -85,16 +85,13 @@ class ManagedContentExtractorTest {
   }
 
   @Test
-  void imageCombinesVisionAndCleanedOcr() throws Exception {
+  void imageCombinesVisionAndOcr() throws Exception {
     var requests = new AtomicInteger();
     var protocolUpgrades = new AtomicInteger();
     var runtimes = new ArrayList<String>();
     var visionRequest = new AtomicReference<String>();
     var ocrRequest = new AtomicReference<String>();
-    var ocrCleanupRequest = new AtomicReference<String>();
-    var server =
-        imageExtractionServer(
-            requests, protocolUpgrades, visionRequest, ocrRequest, ocrCleanupRequest);
+    var server = imageExtractionServer(requests, protocolUpgrades, visionRequest, ocrRequest);
     try {
       var source =
           Files.write(
@@ -110,16 +107,13 @@ class ManagedContentExtractorTest {
                   new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a}),
               FileType.IMAGE);
 
-      assertThat(result.body()).contains("A diagram with an API gateway");
+      assertThat(result.body()).contains("A diagram with an API gateway").contains("RawOCRtext");
       assertThat(cachedResult).isEqualTo(result);
       assertThat(extractor.recipeId(FileType.IMAGE)).matches("[0-9a-f]{64}");
       assertThat(visionRequest.get()).contains("data:image/png;base64,");
-      assertThat(ocrCleanupRequest.get())
-          .contains("\"content\":\"RawOCRtext\"")
-          .doesNotContain("/no_think", "chat_template_kwargs", "enable_thinking");
-      assertThat(requests).hasValue(3);
+      assertThat(requests).hasValue(2);
       assertThat(protocolUpgrades).hasValue(0);
-      assertThat(runtimes).containsExactly("llama", "ocr", "llama");
+      assertThat(runtimes).containsExactly("llama", "ocr");
       assertThat(cachedOperations()).containsExactly("image.describe", "ocr.text");
     } finally {
       server.stop(0);
@@ -133,10 +127,7 @@ class ManagedContentExtractorTest {
     var runtimes = new ArrayList<String>();
     var visionRequest = new AtomicReference<String>();
     var ocrRequest = new AtomicReference<String>();
-    var ocrCleanupRequest = new AtomicReference<String>();
-    var server =
-        imageExtractionServer(
-            requests, protocolUpgrades, visionRequest, ocrRequest, ocrCleanupRequest);
+    var server = imageExtractionServer(requests, protocolUpgrades, visionRequest, ocrRequest);
     try {
       var original = new byte[10 * 1024 * 1024 + 1];
       var pngSignature = new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
@@ -265,11 +256,10 @@ class ManagedContentExtractorTest {
       AtomicInteger requests,
       AtomicInteger protocolUpgrades,
       AtomicReference<String> visionRequest,
-      AtomicReference<String> ocrRequest,
-      AtomicReference<String> ocrCleanupRequest)
+      AtomicReference<String> ocrRequest)
       throws IOException {
     var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-    registerVisionEndpoint(server, requests, protocolUpgrades, visionRequest, ocrCleanupRequest);
+    registerVisionEndpoint(server, requests, protocolUpgrades, visionRequest);
     registerOcrEndpoint(server, requests, protocolUpgrades, ocrRequest);
     server.start();
     return server;
@@ -279,8 +269,7 @@ class ManagedContentExtractorTest {
       HttpServer server,
       AtomicInteger requests,
       AtomicInteger protocolUpgrades,
-      AtomicReference<String> visionRequest,
-      AtomicReference<String> ocrCleanupRequest) {
+      AtomicReference<String> visionRequest) {
     server.createContext(
         "/v1/chat/completions",
         exchange -> {
@@ -288,17 +277,11 @@ class ManagedContentExtractorTest {
           if (exchange.getRequestHeaders().containsKey("Upgrade")) {
             protocolUpgrades.incrementAndGet();
           }
-          var request = new String(exchange.getRequestBody().readAllBytes(), UTF_8);
-          if (request.contains("\"model\":\"VISION\"")) {
-            visionRequest.set(request);
-          } else {
-            ocrCleanupRequest.set(request);
-          }
-          var content =
-              request.contains("\"model\":\"VISION\"")
-                  ? "A diagram with an API gateway."
-                  : "Clean OCR text";
-          respond(exchange, 200, "{\"choices\":[{\"message\":{\"content\":\"" + content + "\"}}]}");
+          visionRequest.set(new String(exchange.getRequestBody().readAllBytes(), UTF_8));
+          respond(
+              exchange,
+              200,
+              "{\"choices\":[{\"message\":{\"content\":\"A diagram with an API gateway.\"}}]}");
         });
   }
 

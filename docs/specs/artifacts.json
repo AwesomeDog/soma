@@ -155,10 +155,10 @@
     },
     {
       "id": "rapidocr",
-      "version": "v0.1.0",
+      "version": "v3.10.1",
       "platform": "darwin-arm64",
-      "url": "https://github.com/AwesomeDog/RapidOCR-CLI/releases/download/v0.1.0/rapidocr-macos-arm64.tar.gz",
-      "sha256": "9e690ba00a61ed13224bcf43c5216fe0dd37785db418a979a31ee3d746f7412a",
+      "url": "https://github.com/AwesomeDog/RapidOCR-CLI/releases/download/v3.10.1/rapidocr-macos-arm64.tar.gz",
+      "sha256": "0edd6278e68734f5230e3244a54bb2a86e94d96dec8067c203c5b30f90376ef7",
       "format": "tar.gz",
       "stripComponents": 1,
       "entry": "rapidocr",
@@ -166,10 +166,10 @@
     },
     {
       "id": "rapidocr",
-      "version": "v0.1.0",
+      "version": "v3.10.1",
       "platform": "linux-x86_64",
-      "url": "https://github.com/AwesomeDog/RapidOCR-CLI/releases/download/v0.1.0/rapidocr-linux-x86_64.tar.gz",
-      "sha256": "72fa642543941eb68acf113d8cc03a67f3ed71241d25b7b286702212f9f5152a",
+      "url": "https://github.com/AwesomeDog/RapidOCR-CLI/releases/download/v3.10.1/rapidocr-linux-x86_64.tar.gz",
+      "sha256": "2a1a3c85b4ca0a99c32d05632481c460fcc843da274c5a222a73ae86611cca5d",
       "format": "tar.gz",
       "stripComponents": 1,
       "entry": "rapidocr",
@@ -177,10 +177,10 @@
     },
     {
       "id": "rapidocr",
-      "version": "v0.1.0",
+      "version": "v3.10.1",
       "platform": "windows-x86_64",
-      "url": "https://github.com/AwesomeDog/RapidOCR-CLI/releases/download/v0.1.0/rapidocr-windows-x86_64.zip",
-      "sha256": "d61866e396de191d25a2265aaf0fc7f613fc76f87bb2063c57e81a1c8f017adc",
+      "url": "https://github.com/AwesomeDog/RapidOCR-CLI/releases/download/v3.10.1/rapidocr-windows-x86_64.zip",
+      "sha256": "6ccf17bd5da9fe7ef28d38b735da32b4e6addb8c596fbd8ecb4e978041c468fc",
       "format": "zip",
       "stripComponents": 1,
       "entry": "rapidocr.exe",
@@ -214,16 +214,6 @@
       "sha256": "000dfb1c06efa6a049e9f64ba921c3740e2454f62abab6fa10e77bd30bb2bcc0",
       "format": "file",
       "entry": "qmd-query-expansion-1.7B-q4_k_m.gguf",
-      "executable": false
-    },
-    {
-      "id": "ocr-cleanup",
-      "version": "Qwen3-4B-Instruct-2507-Q4_K_M",
-      "platform": "all",
-      "url": "https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF/resolve/ae44f08e1392f39c0e474af10c3ff8355c8b6688/Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
-      "sha256": "2fde00ce69dd4899c70d020845e2638353015bba0fdf161b3eb965f2bca4464e",
-      "format": "file",
-      "entry": "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
       "executable": false
     },
     {
