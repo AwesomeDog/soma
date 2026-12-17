@@ -20,12 +20,13 @@ import java.io.UncheckedIOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -307,36 +308,36 @@ class ManagedContentExtractorTest {
   }
 
   @Test
-  void transcodesAndTranscribesWithTheManagedModelThenCleansTheWav() throws Exception {
-    var paths = new HashMap<String, Path>();
-    for (var id : List.of("ffmpeg", "whisper", "whisper-base-model")) {
-      paths.put(id, Files.writeString(temporaryDirectory.resolve(id), id));
-    }
+  void segmentsTranscribesAndSkipsSilentChunks() throws Exception {
+    var ffmpeg = Files.writeString(temporaryDirectory.resolve("ffmpeg"), "ffmpeg");
     var wav = new AtomicReference<Path>();
+    var segments = new AtomicReference<Path>();
     var calls = new AtomicInteger();
+    var runtimeCalls = new AtomicInteger();
     var extractor =
         extractor(
-            paths::get,
+            id -> ffmpeg,
+            request -> {
+              runtimeCalls.incrementAndGet();
+              assertThat(request.path()).isEqualTo("/v1/chat/completions");
+              return new ManagedRuntimeHttp.Response(
+                  200, "{\"choices\":[{\"message\":{\"content\":\"Actual transcript\"}}]}");
+            },
             (command, workingDirectory) -> {
               calls.incrementAndGet();
-              if (command.getFirst().equals(paths.get("ffmpeg").toString())) {
-                var target = Path.of(command.getLast());
-                wav.set(target);
-                writeBytes(target, new byte[] {1, 2, 3});
-                assertThat(command).containsSubsequence("-ar", "16000", "-ac", "1");
+              assertThat(command.getFirst()).isEqualTo(ffmpeg.toString());
+              var target = Path.of(command.getLast());
+              if (command.contains("segment")) {
+                assertThat(command).containsSubsequence("-segment_time", "60", "-c", "copy");
+                segments.set(target.getParent());
+                writeBytes(target.getParent().resolve("chunk-00000.wav"), pcmWav((short) 0));
+                writeBytes(target.getParent().resolve("chunk-00001.wav"), pcmWav((short) 30000));
                 return "";
               }
-              assertThat(command)
-                  .containsSubsequence("-m", paths.get("whisper-base-model").toString());
-              assertThat(command)
-                  .containsSubsequence(
-                      "-f",
-                      wav.get().toString(),
-                      "--language",
-                      "auto",
-                      "--no-timestamps",
-                      "--no-prints");
-              return "Actual transcript\n";
+              wav.set(target);
+              writeBytes(target, new byte[] {1, 2, 3});
+              assertThat(command).containsSubsequence("-ar", "16000", "-ac", "1");
+              return "";
             });
     var source = Files.write(temporaryDirectory.resolve("meeting.mp4"), new byte[] {4, 5, 6});
 
@@ -350,15 +351,43 @@ class ManagedContentExtractorTest {
     assertThat(cachedResult).isEqualTo(result);
     assertThat(extractor.recipeId(FileType.VIDEO)).matches("[0-9a-f]{64}");
     assertThat(calls).hasValue(2);
+    assertThat(runtimeCalls).hasValue(1);
     assertThat(wav.get()).doesNotExist();
+    assertThat(segments.get()).doesNotExist();
     assertThat(cachedOperations()).containsExactly("media.transcribe");
+  }
+
+  private static byte[] pcmWav(short sample) {
+    var buffer = ByteBuffer.allocate(46).order(ByteOrder.LITTLE_ENDIAN);
+    buffer.put("RIFF".getBytes(UTF_8));
+    buffer.putInt(38);
+    buffer.put("WAVE".getBytes(UTF_8));
+    buffer.put("fmt ".getBytes(UTF_8));
+    buffer.putInt(16);
+    buffer.putShort((short) 1);
+    buffer.putShort((short) 1);
+    buffer.putInt(16000);
+    buffer.putInt(32000);
+    buffer.putShort((short) 2);
+    buffer.putShort((short) 16);
+    buffer.put("data".getBytes(UTF_8));
+    buffer.putInt(2);
+    buffer.putShort(sample);
+    return buffer.array();
   }
 
   private ManagedContentExtractor extractor(
       Function<String, Path> artifacts, BiFunction<List<String>, Path, String> commands) {
+    return extractor(artifacts, unusedLlama(), commands);
+  }
+
+  private ManagedContentExtractor extractor(
+      Function<String, Path> artifacts,
+      Function<LlamaRuntime.Request, ManagedRuntimeHttp.Response> llama,
+      BiFunction<List<String>, Path, String> commands) {
     return new ManagedContentExtractor(
         artifacts,
-        unusedLlama(),
+        llama,
         unusedOcrEndpoint(),
         ObjectMapper.getDefault(),
         HttpClient.newHttpClient(),

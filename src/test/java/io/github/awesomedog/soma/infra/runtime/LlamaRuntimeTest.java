@@ -231,18 +231,21 @@ class LlamaRuntimeTest {
   private void assertLazyLlamaConfiguration() throws Exception {
     assertThat(Files.readString(temporaryDirectory.resolve("launch.txt"), UTF_8))
         .contains(
-            "--models-max\n4\n",
+            "--models-max\n5\n",
             "--models-autoload\n",
             "[EMBED]",
             "[EXPAND]",
             "[RERANK]",
             "[VISION]",
+            "[ASR]",
             "embeddings = true",
             "reranking = true",
             "mmproj = ")
         .doesNotContain("load-on-startup");
     assertThat(LlamaRuntime.ModelRole.VISION.runtimeArtifactIds())
         .containsExactly("llama-server", "vision", "vision-mmproj");
+    assertThat(LlamaRuntime.ModelRole.ASR.runtimeArtifactIds())
+        .containsExactly("llama-server", "asr", "asr-mmproj");
   }
 
   private static void stopRuntime(URI endpoint) throws Exception {
@@ -299,7 +302,8 @@ class LlamaRuntimeTest {
   private static String llamaArtifactManifest(String endpoint, String script) {
     var modelSha256 = Hashing.sha256HexUtf8("GGUFmodel");
     var modelArtifacts =
-        java.util.stream.Stream.of("embed", "expand", "rerank", "vision", "vision-mmproj")
+        java.util.stream.Stream.of(
+                "embed", "expand", "rerank", "vision", "vision-mmproj", "asr", "asr-mmproj")
             .map(
                 id ->
                     """

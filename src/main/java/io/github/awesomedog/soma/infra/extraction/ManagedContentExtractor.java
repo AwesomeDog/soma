@@ -1,6 +1,7 @@
 package io.github.awesomedog.soma.infra.extraction;
 
 import static io.github.awesomedog.soma.app.common.AppError.Code.OPERATION_FAILED;
+import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import io.github.awesomedog.soma.app.common.AppException;
@@ -22,6 +23,8 @@ import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -70,12 +73,13 @@ public final class ManagedContentExtractor implements ContentExtractor {
           + "diagrams, screenshots, charts, and labels. Return concise searchable prose.";
   private static final String MEDIA_CACHE_OPERATION = "media.transcribe";
   private static final String FFMPEG_ARTIFACT = "ffmpeg";
-  private static final String WHISPER_ARTIFACT = "whisper";
-  private static final String WHISPER_MODEL_ARTIFACT = "whisper-base-model";
   private static final String DECODED_AUDIO_SAMPLE_RATE_HZ = "16000";
   private static final String DECODED_AUDIO_CHANNELS = "1";
+  private static final String AUDIO_SEGMENT_SECONDS = "60";
+  private static final int SILENCE_PEAK_THRESHOLD = 100;
+  private static final int ASR_MAX_TOKENS = 512;
   private static final List<String> MEDIA_ARTIFACTS =
-      List.of(FFMPEG_ARTIFACT, WHISPER_ARTIFACT, WHISPER_MODEL_ARTIFACT);
+      List.of(FFMPEG_ARTIFACT, "llama-server", "asr", "asr-mmproj");
 
   private final Function<String, Path> artifactResolver;
   private final Function<LlamaRuntime.Request, ManagedRuntimeHttp.Response> llama;
@@ -512,10 +516,11 @@ public final class ManagedContentExtractor implements ContentExtractor {
     }
     return RecipeId.of(
         "media.transcribe",
-        "v1",
+        "v2",
         "ffmpeg=-y -v error -i <source> -ar 16000 -ac 1 <wav>",
-        "whisper=-m <model> -f <wav> --language auto --no-timestamps --no-prints",
-        "output=utf8-strip-nonempty",
+        "ffmpeg=-y -v error -i <wav> -f segment -segment_time 60 -c copy <chunk-%05d.wav>",
+        "runtime=/v1/chat/completions model=ASR input_audio temperature=0 max_tokens=512",
+        "output=utf8-strip-nonempty-concat-skip-silent",
         artifactRecipeId(MEDIA_ARTIFACTS));
   }
 
@@ -527,12 +532,11 @@ public final class ManagedContentExtractor implements ContentExtractor {
       return new Extraction(sourceHash, cached.get());
     }
     var ffmpeg = requireArtifact(FFMPEG_ARTIFACT);
-    var whisper = requireArtifact(WHISPER_ARTIFACT);
-    var model = requireArtifact(WHISPER_MODEL_ARTIFACT);
     var wav = createTemporaryFile(".wav");
+    var segments = createTemporaryDirectory();
     try {
       decodeAudio(source, ffmpeg, wav);
-      var transcript = transcribeAudio(whisper, model, wav).strip();
+      var transcript = transcribeSegments(ffmpeg, wav, segments).strip();
       requireNonBlankBody(
           transcript,
           "Transcription produced no searchable text: "
@@ -541,6 +545,7 @@ public final class ManagedContentExtractor implements ContentExtractor {
       cache.write(MEDIA_CACHE_OPERATION, recipeId, sourceHash, transcript);
       return new Extraction(sourceHash, transcript);
     } finally {
+      deleteTemporaryDirectoryQuietly(segments);
       deleteTemporaryFileQuietly(wav);
     }
   }
@@ -569,19 +574,118 @@ public final class ManagedContentExtractor implements ContentExtractor {
     }
   }
 
-  private String transcribeAudio(Path whisper, Path model, Path wav) {
-    return executeCommand(
+  private String transcribeSegments(Path ffmpeg, Path wav, Path directory) {
+    executeCommand(
         List.of(
-            whisper.toString(),
-            "-m",
-            model.toString(),
-            "-f",
+            ffmpeg.toString(),
+            "-y",
+            "-v",
+            "error",
+            "-i",
             wav.toString(),
-            "--language",
-            "auto",
-            "--no-timestamps",
-            "--no-prints"),
-        wav.getParent());
+            "-f",
+            "segment",
+            "-segment_time",
+            AUDIO_SEGMENT_SECONDS,
+            "-c",
+            "copy",
+            directory.resolve("chunk-%05d.wav").toString()),
+        directory);
+    var chunks = sortedSegments(directory);
+    if (chunks.isEmpty()) {
+      throw operationFailed("Audio segmentation produced no audio.");
+    }
+    var transcript = new StringBuilder();
+    for (var chunk : chunks) {
+      if (!isSilentAudio(chunk)) {
+        transcript.append(transcribeChunk(chunk));
+      }
+    }
+    return transcript.toString();
+  }
+
+  private List<Path> sortedSegments(Path directory) {
+    try (var stream = Files.list(directory)) {
+      return stream
+          .filter(path -> path.getFileName().toString().endsWith(".wav"))
+          .sorted()
+          .toList();
+    } catch (IOException e) {
+      throw operationFailed("Could not list decoded audio segments.", e);
+    }
+  }
+
+  private boolean isSilentAudio(Path wav) {
+    var bytes = readSourceBytes(wav);
+    if (bytes.length < 44 || bytes[0] != 'R' || bytes[8] != 'W') {
+      return false;
+    }
+    var buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
+    var offset = 12;
+    while (offset + 8 <= bytes.length) {
+      var id = new String(bytes, offset, 4, US_ASCII);
+      var size = buffer.getInt(offset + 4);
+      if (size < 0) {
+        return false;
+      }
+      var start = offset + 8;
+      if (id.equals("data")) {
+        var end = Math.min(start + size, bytes.length);
+        for (int i = start; i + 1 < end; i += 2) {
+          if (Math.abs(buffer.getShort(i)) > SILENCE_PEAK_THRESHOLD) {
+            return false;
+          }
+        }
+        return true;
+      }
+      offset = start + size + (size % 2);
+    }
+    return false;
+  }
+
+  private String transcribeChunk(Path wav) {
+    var audio = Base64.getEncoder().encodeToString(readSourceBytes(wav));
+    var request =
+        Map.of(
+            "model",
+            ModelRole.ASR.apiName(),
+            "temperature",
+            0,
+            "max_tokens",
+            ASR_MAX_TOKENS,
+            "messages",
+            List.of(
+                Map.of(
+                    "role",
+                    "user",
+                    "content",
+                    List.of(
+                        Map.of(
+                            "type",
+                            "input_audio",
+                            "input_audio",
+                            Map.of("format", "wav", "data", audio))))));
+    return chatText(
+        postLlama("/v1/chat/completions", request, "audio transcription"), "audio transcription");
+  }
+
+  private Path createTemporaryDirectory() {
+    try {
+      return Files.createTempDirectory("soma-asr-");
+    } catch (IOException e) {
+      throw operationFailed("Could not create a temporary audio segment directory.", e);
+    }
+  }
+
+  private void deleteTemporaryDirectoryQuietly(Path directory) {
+    try (var stream = Files.list(directory)) {
+      for (var path : stream.toList()) {
+        deleteTemporaryFileQuietly(path);
+      }
+    } catch (IOException ignored) {
+      return;
+    }
+    deleteTemporaryFileQuietly(directory);
   }
 
   private Path requireReadableSourceFile(Path sourceFile) {
@@ -748,7 +852,6 @@ public final class ManagedContentExtractor implements ContentExtractor {
     var stdoutText = readProcessOutputText(stdout, "managed extraction stdout");
     var stderrText = readProcessOutputText(stderr, "managed extraction stderr");
     if (process.exitValue() == 0) {
-      // whisperfile rejects unknown arguments on stderr while still exiting 0.
       if (stdoutText.isBlank() && !stderrText.isBlank()) {
         LOG.warn("Managed extraction command produced no stdout: {}", truncate(stderrText.strip()));
       }

@@ -345,7 +345,7 @@
             <span class="chip">HyDE retrieval</span>
             <span class="chip">Local LLM reranker</span>
             <span class="chip">OCR &amp; vision</span>
-            <span class="chip">Whisper transcription</span>
+            <span class="chip">Qwen3-ASR transcription</span>
             <span class="chip">sqlite-vec index</span>
             <span class="chip">HTTP API for agents</span>
             <span class="chip">Air-gap ready</span>
@@ -456,7 +456,7 @@
             <div class="card inv c-2 rv">
                 <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h10a4 4 0 010 8H7"/><path d="M4 17h7"/><circle cx="18" cy="7" r="2.5"/></svg>
                 <h3 class="h-3">No API keys</h3>
-                <p>Soma bundles a local inference stack — <code>llama.cpp</code> and <code>whisperfile</code> — and downloads open-weight models. No OpenAI key. No subscription.</p>
+                <p>Soma bundles a local inference stack (<code>llama.cpp</code>) and downloads open-weight models. No OpenAI key. No subscription.</p>
             </div>
             <div class="card inv c-2 rv">
                 <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8v8l8 4 8-4V8l-8-4-8 4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>
@@ -467,7 +467,7 @@
                 <div class="flow">
                     <div class="node pri"><div class="k">Your machine</div><div class="v">Your files</div><div class="s">Folders you choose, read-only</div></div>
                     <svg class="arrow" viewBox="0 0 26 10" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M0 5h22M18 1.5 22 5l-4 3.5"/></svg>
-                    <div class="node pri"><div class="k">Your machine</div><div class="v">Local models</div><div class="s">Embedding · expansion · rerank · OCR · vision · Whisper</div></div>
+                    <div class="node pri"><div class="k">Your machine</div><div class="v">Local models</div><div class="s">Embedding · expansion · rerank · OCR · vision · Qwen3-ASR</div></div>
                     <svg class="arrow" viewBox="0 0 26 10" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M0 5h22M18 1.5 22 5l-4 3.5"/></svg>
                     <div class="node pri"><div class="k">Your machine</div><div class="v">Local SQLite index</div><div class="s">Full-text + sqlite-vec vectors</div></div>
                     <svg class="arrow" viewBox="0 0 26 10" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M0 5h22M18 1.5 22 5l-4 3.5"/></svg>
@@ -551,7 +551,7 @@
             <div class="card c-3 rv">
                 <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><rect x="7" y="7" width="10" height="10" rx="3"/></svg>
                 <h3 class="h-3">Local models only</h3>
-                <p>EmbeddingGemma for embeddings, QMD for query expansion, Qwen3 Reranker, Qwen3-VL for images and Whisper for speech — all run locally via <code>llama.cpp</code> / <code>whisperfile</code>.</p>
+                <p>EmbeddingGemma for embeddings, QMD for query expansion, Qwen3 Reranker, Qwen3-VL for images and Qwen3-ASR for speech — all run locally via <code>llama.cpp</code>.</p>
             </div>
             <div class="card c-3 rv">
                 <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h7l2 2h7v10a1 1 0 01-1 1H5a1 1 0 01-1-1V7z"/><path d="M8 14h8"/></svg>
@@ -723,7 +723,7 @@
                 <p>OCR text plus a vision-LLM description, so a whiteboard photo becomes findable.</p></div>
             <div class="ft rv"><h4 class="h-4">Audio</h4>
                 <div class="exts"><span>.mp3</span><span>.wav</span><span>.m4a</span></div>
-                <p>FFmpeg + Whisper transcription. Transcribe once, then search what was actually said.</p></div>
+                <p>FFmpeg + Qwen3-ASR transcription. Transcribe once, then search what was actually said.</p></div>
             <div class="ft rv"><h4 class="h-4">Video</h4>
                 <div class="exts"><span>.mp4</span><span>.mkv</span><span>.mov</span></div>
                 <p>Audio track extracted and transcribed, timestamps kept for jump-to-moment snippets.</p></div>
@@ -905,8 +905,8 @@
                     <li><b>Query expansion</b> — QMD 1.7B</li>
                     <li><b>Reranker</b> — Qwen3 Reranker 0.6B</li>
                     <li><b>Vision</b> — Qwen3-VL 4B</li>
-                    <li><b>Speech</b> — Whisper (whisper.cpp releases)</li>
-                    <li><b>Runtimes</b> — <code>llama.cpp</code> · <code>whisperfile</code></li>
+                    <li><b>Speech</b> — Qwen3-ASR 1.7B (GGUF releases)</li>
+                    <li><b>Runtimes</b> — <code>llama.cpp</code></li>
                 </ul>
             </div>
             <div class="spec">
@@ -973,7 +973,7 @@ WORKSPACE: -w/--workspace &gt; directory-local &gt; SOMA_DEFAULT_WORKSPACE &gt; 
             </details>
             <details>
                 <summary>Do I need an OpenAI / Anthropic API key?<span class="pm"></span></summary>
-                <div class="ans">No. Soma bundles a local inference stack (<code>llama.cpp</code>, <code>whisperfile</code>) and
+                <div class="ans">No. Soma bundles a local inference stack (<code>llama.cpp</code>) and
                     downloads open-weight models.</div>
             </details>
             <details>
@@ -1063,7 +1063,6 @@ WORKSPACE: -w/--workspace &gt; directory-local &gt; SOMA_DEFAULT_WORKSPACE &gt; 
                 <ul>
                     <li><a href="https://github.com/asg017/sqlite-vec">sqlite-vec</a></li>
                     <li><a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a></li>
-                    <li><a href="https://github.com/mozilla-ai/llamafile">whisperfile</a></li>
                     <li><a href="https://pandoc.org/">Pandoc</a> · <a href="https://ffmpeg.org/">FFmpeg</a></li>
                     <li><a href="https://github.com/AwesomeDog/RapidOCR-CLI">RapidOCR-CLI</a> · <a href="https://github.com/tobi/qmd">QMD</a></li>
                 </ul>

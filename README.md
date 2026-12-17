@@ -91,7 +91,7 @@ else's server.
 | **Exact lexical search** | Prefix match, `"quoted phrases"`, `-exclusions`, per-project scoping |
 | **Multilingual + CJK** | Unicode NFKC normalization, camelCase/snake_case/path tokenization, CJK unigram, bigram and trigram indexing so 1–2 character queries still work |
 | **Rich file extraction** | PDF text extraction, Office/EPUB → Markdown, OCR, vision-LLM image understanding, audio/video transcription |
-| **Local models only** | EmbeddingGemma, Qwen3 reranker, Qwen3-VL, Whisper — all run locally through `llama.cpp` / `whisperfile` |
+| **Local models only** | EmbeddingGemma, Qwen3 reranker, Qwen3-VL, Qwen3-ASR — all run locally through `llama.cpp` |
 | **Built-in web UI** | `soma server` gives you a searchable browser interface on `http://localhost:8181` |
 | **HTTP API** | `POST /api/run` mirrors a strict subset of the CLI, so agents and scripts get the same contract |
 | **Workspaces** | Isolate environments; `soma init` keeps config + index inside `.soma/` so the index travels with the folder |
@@ -147,7 +147,7 @@ Every stage — expansion, embedding, retrieval and reranking — runs locally.
 | **PDF** | `.pdf` | Text-layer extraction |
 | **Office & ebooks** | `.docx`, `.xlsx`, `.pptx`, `.epub`, … | Converted to Markdown via Pandoc |
 | **Images & screenshots** | `.png`, `.jpg`, `.webp`, … | OCR text + vision-LLM description |
-| **Audio & video** | `.mp3`, `.wav`, `.m4a`, `.mp4`, `.mkv`, … | FFmpeg + Whisper transcription |
+| **Audio & video** | `.mp3`, `.wav`, `.m4a`, `.mp4`, `.mkv`, … | FFmpeg + Qwen3-ASR transcription |
 
 Multimedia extraction is optional — text-only indexing works on a modest machine.
 
@@ -417,7 +417,7 @@ No. Indexing and searching are 100% local. The only network access is downloadin
 (`soma sync` / `soma system pull`), which you can also do offline via `--export` / `--import`.
 
 **Do I need an OpenAI / Anthropic API key?**
-No. Soma bundles a local inference stack (`llama.cpp`, `whisperfile`) and downloads open-weight models.
+No. Soma bundles a local inference stack (`llama.cpp`) and downloads open-weight models.
 
 **Do I need a GPU?**
 No. Everything runs on CPU. A GPU mainly accelerates embedding and vision extraction.
@@ -503,13 +503,13 @@ Soma bundles [sqlite-vec](https://github.com/asg017/sqlite-vec), Copyright (c) 2
 Soma downloads and invokes several external command-line tools locally. Thanks to the maintainers of
 [pdfium-helper's `opencc-rs` CLI](https://github.com/laisuk/pdfium-helper),
 [FFmpeg](https://ffmpeg.org/) and [Jellyfin FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg),
-[Pandoc](https://pandoc.org/), [llamafile's `whisperfile`](https://github.com/mozilla-ai/llamafile),
+[Pandoc](https://pandoc.org/),
 [RapidOCR-CLI](https://github.com/AwesomeDog/RapidOCR-CLI), and
 [llama.cpp](https://github.com/ggml-org/llama.cpp) for powering PDF extraction, Office/EPUB conversion, media
 processing, transcription, OCR, and local model inference.
 
 The local search pipeline relies on model releases and quantizations from
-[whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp),
+[Qwen3-ASR](https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF),
 [EmbeddingGemma](https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF),
 [QMD Query Expansion](https://huggingface.co/tobil/qmd-query-expansion-1.7B-gguf),
 [Qwen3 Reranker](https://huggingface.co/ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF), and

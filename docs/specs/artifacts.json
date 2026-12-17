@@ -68,31 +68,11 @@
       "executable": true
     },
     {
-      "id": "whisper",
-      "version": "0.10.7",
-      "platform": "all",
-      "url": "https://github.com/mozilla-ai/llamafile/releases/download/0.10.7/whisperfile-0.10.7",
-      "sha256": "5a1ecbe56b4aa32e5832794c7f9e02b314be50dec57a8b555dddd4f72413ff4b",
-      "format": "file",
-      "entry": "whisperfile",
-      "executable": true
-    },
-    {
-      "id": "whisper-base-model",
-      "version": "ggml-base",
-      "platform": "all",
-      "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin",
-      "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
-      "format": "file",
-      "entry": "ggml-base.bin",
-      "executable": false
-    },
-    {
       "id": "llama-server",
-      "version": "b10068",
+      "version": "b13368",
       "platform": "darwin-arm64",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10068/llama-b10068-bin-macos-arm64.tar.gz",
-      "sha256": "13aa2d40c76ad1dcb8ebeec5f0d2814bf3b2f84a66935c7d4dc6f7cca8e38d68",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-macos-arm64.tar.gz",
+      "sha256": "615d610946ca893197d29d6fe4fced29db4a65aafc06c6883617902cdf8b066c",
       "format": "tar.gz",
       "stripComponents": 1,
       "entry": "llama-server",
@@ -100,10 +80,10 @@
     },
     {
       "id": "llama-server",
-      "version": "b10068",
+      "version": "b13368",
       "platform": "linux-x86_64",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10068/llama-b10068-bin-ubuntu-vulkan-x64.tar.gz",
-      "sha256": "713641920dce6c8efb953ebc9ffa309977e200cec5e182e6ad0e8b086203cdc3",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-ubuntu-vulkan-x64.tar.gz",
+      "sha256": "cf3808175fe69d93f2b5283a9585638603cb61a7b4e6bb7e03fc2f8994ebddd5",
       "format": "tar.gz",
       "stripComponents": 1,
       "entry": "llama-server",
@@ -111,10 +91,10 @@
     },
     {
       "id": "llama-server",
-      "version": "b10068",
+      "version": "b13368",
       "platform": "windows-x86_64",
-      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b10068/llama-b10068-bin-win-vulkan-x64.zip",
-      "sha256": "4f3e6fd215fdf22d2fd6232a5501f9e791a93d9193db4faf59e391eff90f6169",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13368/llama-b13368-bin-win-vulkan-x64.zip",
+      "sha256": "77549767d85ad0fa04d8c5823394baad7b24ee032e2f444b065c65d51e125a07",
       "format": "zip",
       "stripComponents": 0,
       "entry": "llama-server.exe",
@@ -214,6 +194,26 @@
       "sha256": "000dfb1c06efa6a049e9f64ba921c3740e2454f62abab6fa10e77bd30bb2bcc0",
       "format": "file",
       "entry": "qmd-query-expansion-1.7B-q4_k_m.gguf",
+      "executable": false
+    },
+    {
+      "id": "asr-mmproj",
+      "version": "mmproj-Qwen3-ASR-1.7B-Q8_0",
+      "platform": "all",
+      "url": "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/3b2c29585c2180452ccb14d3b6b58127f352400d/mmproj-Qwen3-ASR-1.7B-Q8_0.gguf",
+      "sha256": "24eaf9a96fa94fe36ed0c1de68d44cccdb3f2229ee614e5b1b5bab951bc37883",
+      "format": "file",
+      "entry": "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf",
+      "executable": false
+    },
+    {
+      "id": "asr",
+      "version": "Qwen3-ASR-1.7B-Q8_0",
+      "platform": "all",
+      "url": "https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF/resolve/3b2c29585c2180452ccb14d3b6b58127f352400d/Qwen3-ASR-1.7B-Q8_0.gguf",
+      "sha256": "cd5f5ce9d7c9c03ff47d54d7f2726e63a39e61e3001640c5d08b6e4d3aed1e6d",
+      "format": "file",
+      "entry": "Qwen3-ASR-1.7B-Q8_0.gguf",
       "executable": false
     },
     {
