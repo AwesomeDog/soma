@@ -66,7 +66,7 @@ public final class ManagedContentExtractor implements ContentExtractor {
   private static final String VISION_IMAGE_SCALE_FILTER =
       "scale='min(2048,iw)':'min(2048,ih)':"
           + "force_original_aspect_ratio=decrease:force_divisible_by=2";
-  private static final List<String> VISION_ARTIFACTS = ModelRole.VISION.runtimeArtifactIds();
+  private static final List<String> VISION_ARTIFACTS = List.of("vision", "vision-mmproj");
   private static final List<String> OCR_ARTIFACTS = List.of("rapidocr");
   private static final String VISION_PROMPT =
       "Describe this image for document search. Focus on visible text, objects, layout, "
@@ -78,8 +78,7 @@ public final class ManagedContentExtractor implements ContentExtractor {
   private static final String AUDIO_SEGMENT_SECONDS = "60";
   private static final int SILENCE_PEAK_THRESHOLD = 100;
   private static final int ASR_MAX_TOKENS = 512;
-  private static final List<String> MEDIA_ARTIFACTS =
-      List.of(FFMPEG_ARTIFACT, "llama-server", "asr", "asr-mmproj");
+  private static final List<String> MEDIA_ARTIFACTS = List.of(FFMPEG_ARTIFACT, "asr", "asr-mmproj");
 
   private final Function<String, Path> artifactResolver;
   private final Function<LlamaRuntime.Request, ManagedRuntimeHttp.Response> llama;
