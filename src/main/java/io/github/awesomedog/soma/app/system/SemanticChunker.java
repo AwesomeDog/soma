@@ -30,15 +30,7 @@ final class SemanticChunker {
   }
 
   String recipeId(SearchModels.EmbeddingMetadata metadata) {
-    return RecipeId.of(
-        "chunk.semantic",
-        "v1",
-        metadata.tokenizerRecipeId(),
-        "target=" + TARGET_TOKENS,
-        "reserved=" + RESERVED_PREFIX_TOKENS,
-        "max_input=" + metadata.maxInputTokens(),
-        "boundaries=heading-fence-paragraph-line",
-        "overlap=weak-only-max96");
+    return RecipeId.of("chunk.semantic", "v1", metadata.tokenizerRecipeId());
   }
 
   List<WorkspaceIndex.ChunkWrite> plan(String body, SearchModels.EmbeddingMetadata metadata) {

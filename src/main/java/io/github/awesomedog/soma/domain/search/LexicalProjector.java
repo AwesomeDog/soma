@@ -14,14 +14,7 @@ public final class LexicalProjector {
   private LexicalProjector() {}
 
   public static String recipeId() {
-    return RecipeId.of(
-        "lexical.projection",
-        "v1",
-        "normalization=NFKC",
-        "case=lower-root",
-        "identifiers=case-and-letter-digit-boundaries",
-        "cjk=unigram-bigram-trigram",
-        "fts=porter-unicode61");
+    return RecipeId.of("lexical.projection", "v1");
   }
 
   public static String toProjection(String text) {

@@ -158,12 +158,7 @@ public final class ManagedContentExtractor implements ContentExtractor {
   }
 
   private String pdfRecipeId() {
-    return RecipeId.of(
-        "pdf.text",
-        "v1",
-        "command=pdf --extract -i <source> -o <output>",
-        "output=utf8-strip-nonempty",
-        artifactRecipeId(PDF_ARTIFACTS));
+    return RecipeId.of("pdf.text", "v1", artifactRecipeId(PDF_ARTIFACTS));
   }
 
   private Extraction extractPdf(Path source) {
@@ -199,22 +194,11 @@ public final class ManagedContentExtractor implements ContentExtractor {
   }
 
   private String officeRecipeId() {
-    return RecipeId.of(
-        "office.markdown",
-        "v1",
-        "command=pandoc --from=<format> --to=markdown --output=- <source>",
-        "formats=docx,docm->docx;xlsx,xlsm->xlsx;pptx,pptm->pptx",
-        "output=utf8-strip-nonempty",
-        artifactRecipeId(PANDOC_ARTIFACTS));
+    return RecipeId.of("office.markdown", "v1", artifactRecipeId(PANDOC_ARTIFACTS));
   }
 
   private String epubRecipeId() {
-    return RecipeId.of(
-        "epub.markdown",
-        "v1",
-        "command=pandoc --from=epub --to=markdown --output=- <source>",
-        "output=utf8-strip-nonempty",
-        artifactRecipeId(PANDOC_ARTIFACTS));
+    return RecipeId.of("epub.markdown", "v1", artifactRecipeId(PANDOC_ARTIFACTS));
   }
 
   private Extraction extractOffice(Path source) {
@@ -281,13 +265,7 @@ public final class ManagedContentExtractor implements ContentExtractor {
   }
 
   private String imageRecipeId() {
-    return RecipeId.of(
-        "image.body",
-        "v1",
-        imageDescriptionRecipeId(),
-        ocrRecipeId(),
-        "separator=\\n\\n",
-        "omit-empty=true");
+    return RecipeId.of("image.body", "v1", imageDescriptionRecipeId(), ocrRecipeId());
   }
 
   private Extraction extractImage(Path source) {
@@ -394,20 +372,11 @@ public final class ManagedContentExtractor implements ContentExtractor {
   }
 
   private String imageDescriptionRecipeId() {
-    return RecipeId.of(
-        "image.describe",
-        "v1",
-        VISION_PROMPT,
-        "model=" + ModelRole.VISION.apiName(),
-        "temperature=0.2",
-        "max_tokens=512",
-        "response=chat-text-v1",
-        artifactRecipeId(VISION_ARTIFACTS));
+    return RecipeId.of("image.describe", "v1", artifactRecipeId(VISION_ARTIFACTS));
   }
 
   private String ocrRecipeId() {
-    return RecipeId.of(
-        "image.ocr", "v1", "raw-response-parser=v1", artifactRecipeId(OCR_ARTIFACTS));
+    return RecipeId.of("image.ocr", "v1", artifactRecipeId(OCR_ARTIFACTS));
   }
 
   private String readOcr(byte[] bytes) {
@@ -513,14 +482,7 @@ public final class ManagedContentExtractor implements ContentExtractor {
       throw new IllegalArgumentException(
           "File type does not have a transcription recipe: " + fileType.value());
     }
-    return RecipeId.of(
-        "media.transcribe",
-        "v2",
-        "ffmpeg=-y -v error -i <source> -ar 16000 -ac 1 <wav>",
-        "ffmpeg=-y -v error -i <wav> -f segment -segment_time 60 -c copy <chunk-%05d.wav>",
-        "runtime=/v1/chat/completions model=ASR input_audio temperature=0 max_tokens=512",
-        "output=utf8-strip-nonempty-concat-skip-silent",
-        artifactRecipeId(MEDIA_ARTIFACTS));
+    return RecipeId.of("media.transcribe", "v2", artifactRecipeId(MEDIA_ARTIFACTS));
   }
 
   private Extraction transcribeMedia(Path source, FileType fileType) {

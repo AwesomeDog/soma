@@ -68,8 +68,6 @@ public final class ManagedSearchModels implements SearchModels {
         RecipeId.of(
             "embedding.tokenizer",
             "v1",
-            "model=" + ModelRole.EMBED.apiName(),
-            "endpoint=/tokenize",
             artifactRecipeId.apply(List.of(ModelRole.EMBED.artifactId()))),
         SearchModels.VECTOR_DIMENSIONS,
         2048);

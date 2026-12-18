@@ -236,10 +236,7 @@ public final class EmbeddingGeneration {
         "v1",
         chunker.recipeId(metadata),
         metadata.embeddingModelRecipeId(),
-        metadata.tokenizerRecipeId(),
-        "dimensions=" + metadata.dimensions(),
-        "max_input=" + metadata.maxInputTokens(),
-        "formatter=title: <title-or-none> | text: <body>");
+        metadata.tokenizerRecipeId());
   }
 
   private static String formatDocumentEmbeddingInput(String title, String body) {
