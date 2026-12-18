@@ -10,7 +10,7 @@
                 </or>
             </and>
         </condition>
-        <condition property="sqlite.vec.archive.file" value="sqlite-vec-${sqlite.vec.version}-loadable-windows-x86_64.tar.gz">
+        <condition property="sqlite.vec.package.platform" value="win32-x64">
             <and>
                 <os family="windows"/>
                 <or>
@@ -38,7 +38,7 @@
                 </or>
             </and>
         </condition>
-        <condition property="sqlite.vec.archive.file" value="sqlite-vec-${sqlite.vec.version}-loadable-macos-aarch64.tar.gz">
+        <condition property="sqlite.vec.package.platform" value="darwin-arm64">
             <and>
                 <os family="mac"/>
                 <or>
@@ -67,7 +67,7 @@
                 </or>
             </and>
         </condition>
-        <condition property="sqlite.vec.archive.file" value="sqlite-vec-${sqlite.vec.version}-loadable-linux-x86_64.tar.gz">
+        <condition property="sqlite.vec.package.platform" value="linux-x64">
             <and>
                 <os family="unix"/>
                 <not><os family="mac"/></not>
@@ -94,22 +94,29 @@
             </condition>
         </fail>
 
+        <property name="sqlite.vec.archive.file" value="sqlite-vec-${sqlite.vec.version}.tgz"/>
         <property name="sqlite.vec.download.dir" value="${project.build.directory}/sqlite-vec-downloads"/>
         <property name="sqlite.vec.unpack.dir" value="${project.build.directory}/sqlite-vec-unpacked/${sqlite.vec.resource.platform}"/>
         <property name="sqlite.vec.resource.dir" value="${project.build.outputDirectory}/sqlite-vec/${sqlite.vec.version}/${sqlite.vec.resource.platform}"/>
         <property name="sqlite.vec.download.file" value="${sqlite.vec.download.dir}/${sqlite.vec.archive.file}"/>
-        <property name="sqlite.vec.download.url" value="https://github.com/asg017/sqlite-vec/releases/download/v${sqlite.vec.version}/${sqlite.vec.archive.file}"/>
+        <property name="sqlite.vec.download.url" value="https://registry.npmjs.org/@photostructure/sqlite-vec/-/sqlite-vec-${sqlite.vec.version}.tgz"/>
         <property name="sqlite.vec.license.file" value="${project.build.outputDirectory}/sqlite-vec/${sqlite.vec.version}/LICENSE-MIT"/>
-        <property name="sqlite.vec.license.url" value="https://raw.githubusercontent.com/asg017/sqlite-vec/v${sqlite.vec.version}/LICENSE-MIT"/>
+        <property name="sqlite.vec.license.url" value="https://raw.githubusercontent.com/photostructure/sqlite-vec/v${sqlite.vec.version}/LICENSE-MIT"/>
 
         <mkdir dir="${sqlite.vec.download.dir}"/>
         <mkdir dir="${sqlite.vec.unpack.dir}"/>
         <mkdir dir="${sqlite.vec.resource.dir}"/>
 
         <get src="${sqlite.vec.download.url}" dest="${sqlite.vec.download.file}" skipexisting="true"/>
+        <checksum file="${sqlite.vec.download.file}" algorithm="SHA-512" property="sqlite.vec.download.sha512"/>
+        <fail message="sqlite-vec archive checksum mismatch: expected ${sqlite.vec.archive.sha512}, got ${sqlite.vec.download.sha512}">
+            <condition>
+                <not><equals arg1="${sqlite.vec.download.sha512}" arg2="${sqlite.vec.archive.sha512}"/></not>
+            </condition>
+        </fail>
         <get src="${sqlite.vec.license.url}" dest="${sqlite.vec.license.file}" skipexisting="true"/>
         <untar src="${sqlite.vec.download.file}" dest="${sqlite.vec.unpack.dir}" compression="gzip"/>
-        <copy file="${sqlite.vec.unpack.dir}/${sqlite.vec.binary.name}"
+        <copy file="${sqlite.vec.unpack.dir}/package/dist/${sqlite.vec.package.platform}/${sqlite.vec.binary.name}"
               tofile="${sqlite.vec.resource.dir}/${sqlite.vec.binary.name}"
               overwrite="true"/>
     </target>

@@ -42,9 +42,7 @@ try {
   fail(`${binary} is not executable. Reinstall with: npm install -g ${name}`);
 }
 
-const env = { ...process.env };
-if (process.platform === "linux" && !/(^|[\s:/])libm\.so\b/.test(env.LD_PRELOAD ?? ""))
-  env.LD_PRELOAD = env.LD_PRELOAD ? `${env.LD_PRELOAD}:libm.so.6` : "libm.so.6";
+const env = process.env;
 
 const args = process.argv.slice(2);
 

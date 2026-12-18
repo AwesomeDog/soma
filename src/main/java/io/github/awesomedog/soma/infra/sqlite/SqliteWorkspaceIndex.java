@@ -48,7 +48,7 @@ public final class SqliteWorkspaceIndex implements WorkspaceIndex, AutoCloseable
 
   private static final String SCHEMA_RESOURCE = "/db/schema.sql";
   private static final String SCHEMA_HASH_KEY = "database.schema.sha256";
-  private static final String SQLITE_VEC_VERSION = "0.1.9";
+  private static final String SQLITE_VEC_VERSION = "2.1.1";
   static final int WRITE_BATCH_SIZE = 100;
   private static final Map<String, String> SQLITE_VEC_BINARIES =
       Map.of(

@@ -759,7 +759,7 @@ class SqliteWorkspaceIndexTest {
           default -> throw new IllegalStateException("unsupported test platform");
         };
     return dataDirectory
-        .resolve("sqlite-vec/0.1.9")
+        .resolve("sqlite-vec/2.1.1")
         .resolve(HostPlatform.current().id())
         .resolve(binary);
   }

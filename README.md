@@ -171,9 +171,6 @@ npm install -g @awesomedog/soma
 Grab the single-file executable for your platform from
 [**Releases**](https://github.com/AwesomeDog/soma/releases) — Windows x64, macOS ARM64, Linux x64.
 
-> On Linux, prefer the npm install above: the standalone binary needs the system `libm` preloaded,
-> which the npm launcher does for you. See the FAQ if you need the raw binary.
-
 ```shell
 soma --version
 ```
@@ -441,24 +438,6 @@ to learn.
 By default under XDG state directories. Run `soma init` in a folder to keep config and index in `./.soma/`, so the
 searchable index travels with the directory.
 
-**On Linux, Soma fails with `undefined symbol: sqrtf`. What do I do?**
-The bundled `sqlite-vec` extension is built without a `libm` dependency, and Soma itself does not link `libm`, so the
-math symbols it needs are missing from the process. Preload the system `libm` as a workaround:
-
-> Installed via npm? The launcher preloads `libm` for you; the rest applies to the standalone binary.
-
-```shell
-# locate your libm
-ldconfig -p | grep libm.so.6
-
-# then, depending on your distro
-LD_PRELOAD=/usr/lib/libm.so.6 soma sync                     # Arch / Manjaro
-LD_PRELOAD=/usr/lib/x86_64-linux-gnu/libm.so.6 soma sync    # Debian / Ubuntu
-LD_PRELOAD=/usr/lib64/libm.so.6 soma sync                   # RHEL / Fedora / Oracle Linux
-```
-
-`LD_PRELOAD` can also be exported once in your shell profile instead of typed per command.
-
 **Something looks stale or broken. What do I run?**
 `soma sync` for the normal cycle, `soma system scan` for a full re-read of every file, `soma status` for diagnostics.
 
@@ -497,8 +476,9 @@ Issues and pull requests are welcome — see [docs/specs/prd.md](docs/specs/prd.
 
 ## Credits
 
-Soma bundles [sqlite-vec](https://github.com/asg017/sqlite-vec), Copyright (c) 2024 Alex Garcia, under the
-[MIT License](https://github.com/asg017/sqlite-vec/blob/v0.1.9/LICENSE-MIT).
+Soma bundles the [photostructure/sqlite-vec](https://github.com/photostructure/sqlite-vec) build of sqlite-vec,
+Copyright (c) 2024 Alex Garcia, under the
+[MIT License](https://github.com/photostructure/sqlite-vec/blob/v2.1.1/LICENSE-MIT).
 
 Soma downloads and invokes several external command-line tools locally. Thanks to the maintainers of
 [pdfium-helper's `opencc-rs` CLI](https://github.com/laisuk/pdfium-helper),
