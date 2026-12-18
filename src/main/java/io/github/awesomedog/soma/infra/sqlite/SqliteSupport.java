@@ -1,6 +1,7 @@
 package io.github.awesomedog.soma.infra.sqlite;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
 import io.github.awesomedog.soma.support.Hashing;
 import java.io.IOException;
@@ -8,17 +9,36 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
 
 public final class SqliteSupport {
 
+  private static final Logger LOG = LoggerFactory.getLogger(SqliteSupport.class);
+  private static final DateTimeFormatter BACKUP_STAMP =
+      DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
   private static final Pattern MISSING_SCHEMA_OBJECT =
       Pattern.compile("no such (table|column|index|view|trigger):", Pattern.CASE_INSENSITIVE);
 
   private SqliteSupport() {}
+
+  public static void backupDatabase(Path file) throws IOException {
+    if (!Files.isRegularFile(file)) {
+      return;
+    }
+    var backupFile =
+        file.resolveSibling(
+            file.getFileName() + ".incompatible-" + BACKUP_STAMP.format(Instant.now()) + ".bak");
+    Files.copy(file, backupFile, REPLACE_EXISTING);
+    LOG.info("Incompatible database backed up to {}", backupFile);
+  }
 
   public static BundledSchema loadBundledSchema(
       Class<?> owner, String resource, String missingMessage) throws IOException {

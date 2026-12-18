@@ -2,6 +2,7 @@ package io.github.awesomedog.soma.infra.sqlite;
 
 import static io.github.awesomedog.soma.app.common.AppError.Code.OPERATION_FAILED;
 import static io.github.awesomedog.soma.app.common.AppError.Code.WRITE_LOCKED;
+import static io.github.awesomedog.soma.infra.sqlite.SqliteSupport.backupDatabase;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteSupport.closeConnectionQuietly;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteSupport.deleteDatabase;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteSupport.isCorruptDatabase;
@@ -117,6 +118,7 @@ public final class SqliteWorkspaceIndex implements WorkspaceIndex, AutoCloseable
       if (rebuilding) {
         closeConnectionQuietly(connection, null);
         connection = null;
+        backupDatabase(file);
         deleteDatabase(file);
         connection = openConnection(file);
         if (!applyBundledSchema(connection, schema)) {

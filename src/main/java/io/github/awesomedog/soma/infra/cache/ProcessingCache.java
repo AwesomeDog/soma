@@ -1,5 +1,6 @@
 package io.github.awesomedog.soma.infra.cache;
 
+import static io.github.awesomedog.soma.infra.sqlite.SqliteSupport.backupDatabase;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteSupport.closeConnectionQuietly;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteSupport.deleteDatabase;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteSupport.isSchemaIncompatible;
@@ -129,6 +130,7 @@ public final class ProcessingCache {
       closeConnectionQuietly(connection, null);
     }
 
+    backupDatabase(databaseFile);
     deleteDatabase(databaseFile);
     Files.createDirectories(databaseFile.getParent());
     Connection connection = null;
@@ -219,6 +221,7 @@ public final class ProcessingCache {
     }
     synchronized (this) {
       try {
+        backupDatabase(databaseFile);
         deleteDatabase(databaseFile);
       } catch (IOException cleanupFailure) {
         failure.addSuppressed(cleanupFailure);
