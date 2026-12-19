@@ -15,4 +15,11 @@ public enum FileType {
   public String value() {
     return name().toLowerCase(Locale.ROOT);
   }
+
+  public boolean richMedia() {
+    return switch (this) {
+      case PDF, OFFICE, EPUB, IMAGE, AUDIO, VIDEO -> true;
+      default -> false;
+    };
+  }
 }

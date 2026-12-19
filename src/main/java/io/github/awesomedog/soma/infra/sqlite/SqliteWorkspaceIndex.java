@@ -35,6 +35,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -56,6 +57,14 @@ public final class SqliteWorkspaceIndex implements WorkspaceIndex, AutoCloseable
           "darwin-arm64", "vec0.dylib",
           "linux-x86_64", "vec0.so",
           "windows-x86_64", "vec0.dll");
+  // Derived from richMedia() so extraction work, retries and stats always use the same file types.
+  static final String EXTRACTABLE_FILE_TYPES_SQL =
+      String.join(
+          ", ",
+          Arrays.stream(FileType.values())
+              .filter(FileType::richMedia)
+              .map(type -> "'" + type.value() + "'")
+              .toList());
 
   private final Path runtimeDataDirectory;
   private final String hostPlatform;

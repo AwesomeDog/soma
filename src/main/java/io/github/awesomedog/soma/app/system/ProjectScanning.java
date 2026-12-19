@@ -191,6 +191,13 @@ public final class ProjectScanning {
           status.value(),
           (int) documents.stream().filter(document -> document.status() == status).count());
     }
+    var failed =
+        documents.stream()
+            .filter(document -> document.status() == ExtractionStatus.FAILED)
+            .toList();
+    var retryable = failed.stream().filter(ProjectScanning::retryableFailure).count();
+    counts.put("failed", (int) retryable);
+    counts.put("unsupported", failed.size() - (int) retryable);
     return new OperationReport(
         "scan",
         "Scanned "
@@ -201,8 +208,14 @@ public final class ProjectScanning {
             + counts.get("pending")
             + " pending, "
             + counts.get("failed")
-            + " failed.",
+            + " failed, "
+            + counts.get("unsupported")
+            + " unsupported.",
         counts);
+  }
+
+  private static boolean retryableFailure(WorkspaceIndex.DocumentWrite document) {
+    return document.sourceHash() != null && document.fileType().richMedia();
   }
 
   private static OperationReport incrementalReport(

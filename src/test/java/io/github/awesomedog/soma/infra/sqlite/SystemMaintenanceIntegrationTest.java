@@ -253,6 +253,30 @@ class SystemMaintenanceIntegrationTest {
   }
 
   @Test
+  void reportsSplitUnsupportedFilesFromRetryableFailures() throws Exception {
+    Files.write(docsRoot.resolve("blob.bin"), new byte[] {0, 1, 2, 3});
+    writePdf("app-failure.pdf");
+    extractor.failures.put("app-failure.pdf", new IllegalStateException("Unexpected failure."));
+
+    var scan = projectScanning.scanAll(configFile, database, WRITE_LOCK, ignored -> {});
+    assertThat(scan.counts()).containsEntry("failed", 0).containsEntry("unsupported", 1);
+    assertThat(scan.message()).contains("0 failed, 1 unsupported");
+
+    maintenanceCycle.sync(
+        configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
+
+    var stats = index.projectStats(database, List.of("docs", "archive")).get("docs");
+    assertThat(stats.failed()).isEqualTo(1);
+    assertThat(stats.unsupported()).isEqualTo(1);
+    assertThat(stats.documents())
+        .isEqualTo(stats.ready() + stats.pending() + stats.failed() + stats.unsupported());
+    assertThat(index.retryFailedExtraction()).isEqualTo(1);
+    assertThat(index.extractionWork())
+        .extracting(work -> work.path())
+        .containsExactly("app-failure.pdf");
+  }
+
+  @Test
   void retryFailedProcessesOnlyRequeuedDocuments() throws Exception {
     writePdf("app-failure.pdf");
     extractor.failures.put(

@@ -1,6 +1,7 @@
 package io.github.awesomedog.soma.infra.sqlite;
 
 import static io.github.awesomedog.soma.domain.document.ExtractionStatus.READY;
+import static io.github.awesomedog.soma.infra.sqlite.SqliteWorkspaceIndex.EXTRACTABLE_FILE_TYPES_SQL;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteWorkspaceIndex.WRITE_BATCH_SIZE;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteWorkspaceIndex.bindNullableString;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteWorkspaceIndex.databaseFailure;
@@ -130,9 +131,10 @@ final class SqliteDocumentStore {
           AND source_hash IS ?
           AND title = ?
           AND file_type = ?
-          AND ((? = 'pending' AND file_type IN ('pdf', 'office', 'epub', 'image', 'audio', 'video'))
+          AND ((? = 'pending' AND file_type IN (%s))
                OR (content_hash IS ? AND extraction_status = ?))
-        """;
+        """
+            .formatted(EXTRACTABLE_FILE_TYPES_SQL);
     try (var statement = connection.prepareStatement(sql)) {
       statement.setLong(1, document.modifiedTimeNs());
       statement.setLong(2, document.sizeBytes());
@@ -196,11 +198,12 @@ final class SqliteDocumentStore {
         """
         SELECT id, project_name, path, file_type, source_hash
         FROM documents
-        WHERE file_type IN ('pdf', 'office', 'epub', 'image', 'audio', 'video')
+        WHERE file_type IN (%s)
           AND extraction_status = 'pending'
           AND source_hash IS NOT NULL
         ORDER BY project_name, path
-        """;
+        """
+            .formatted(EXTRACTABLE_FILE_TYPES_SQL);
     try (var statement = workspaceIndex.requireWriteConnection().prepareStatement(sql)) {
       try (var resultSet = statement.executeQuery()) {
         var extractionTasks = new ArrayList<ExtractionWork>();
@@ -274,8 +277,9 @@ final class SqliteDocumentStore {
                     SET extraction_status = 'pending', updated_at = CURRENT_TIMESTAMP
                     WHERE extraction_status = 'failed'
                       AND source_hash IS NOT NULL
-                      AND file_type IN ('pdf', 'office', 'epub', 'image', 'audio', 'video')
-                    """)) {
+                      AND file_type IN (%s)
+                    """
+                        .formatted(EXTRACTABLE_FILE_TYPES_SQL))) {
               return statement.executeUpdate();
             }
           });

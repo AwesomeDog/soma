@@ -334,13 +334,17 @@ public final class ProjectCommand extends SubcommandRequiredCommand {
         counts.put(
             "pending", Math.toIntExact(stats.stream().mapToLong(ProjectStats::pending).sum()));
         counts.put("failed", Math.toIntExact(stats.stream().mapToLong(ProjectStats::failed).sum()));
+        counts.put(
+            "unsupported",
+            Math.toIntExact(stats.stream().mapToLong(ProjectStats::unsupported).sum()));
         var summary =
-            "%s%nScan: %d ready, %d pending, %d failed"
+            "%s%nScan: %d ready, %d pending, %d failed, %d unsupported"
                 .formatted(
                     message,
                     counts.getOrDefault("ready", 0),
                     counts.getOrDefault("pending", 0),
-                    counts.getOrDefault("failed", 0));
+                    counts.getOrDefault("failed", 0),
+                    counts.getOrDefault("unsupported", 0));
         if (nextStep != null) {
           summary += "%n%s".formatted(nextStep);
         }
@@ -549,8 +553,8 @@ public final class ProjectCommand extends SubcommandRequiredCommand {
         return;
       }
       out.printf(
-          "  Documents:      %d total, %d ready, %d pending, %d failed%n",
-          stats.documents(), stats.ready(), stats.pending(), stats.failed());
+          "  Documents:      %d total, %d ready, %d pending, %d failed, %d unsupported%n",
+          stats.documents(), stats.ready(), stats.pending(), stats.failed(), stats.unsupported());
       out.printf(
           "  Index:          %d lexical, %d chunks, %d embeddings, %d vectors%n",
           stats.lexical(), stats.chunks(), stats.embeddings(), stats.vectors());

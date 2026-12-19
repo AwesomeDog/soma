@@ -1,6 +1,7 @@
 package io.github.awesomedog.soma.infra.sqlite;
 
 import static io.github.awesomedog.soma.app.ports.WorkspaceIndex.DOC_ID_LENGTH;
+import static io.github.awesomedog.soma.infra.sqlite.SqliteWorkspaceIndex.EXTRACTABLE_FILE_TYPES_SQL;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteWorkspaceIndex.bindStringParameters;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteWorkspaceIndex.databaseFailure;
 import static io.github.awesomedog.soma.infra.sqlite.SqliteWorkspaceIndex.parseFileType;
@@ -46,7 +47,13 @@ final class SqliteIndexQueries {
                  COUNT(*) AS documents,
                  SUM(d.extraction_status = 'ready') AS ready_documents,
                  SUM(d.extraction_status = 'pending') AS pending_documents,
-                 SUM(d.extraction_status = 'failed') AS failed_documents,
+                 SUM(d.extraction_status = 'failed'
+                     AND d.source_hash IS NOT NULL
+                     AND d.file_type IN (%s))
+                     AS failed_documents,
+                 SUM(d.extraction_status = 'failed'
+                     AND (d.source_hash IS NULL OR d.file_type NOT IN (%s)))
+                     AS unsupported_documents,
                  MAX(d.updated_at) AS updated_at
           FROM documents AS d
           JOIN requested AS r ON r.project_name = d.project_name
@@ -84,6 +91,7 @@ final class SqliteIndexQueries {
              COALESCE(ds.ready_documents, 0) AS ready_documents,
              COALESCE(ds.pending_documents, 0) AS pending_documents,
              COALESCE(ds.failed_documents, 0) AS failed_documents,
+             COALESCE(ds.unsupported_documents, 0) AS unsupported_documents,
              COALESCE(ls.lexical_documents, 0) AS lexical_documents,
              COALESCE(cs.chunks, 0) AS chunks,
              COALESCE(es.embeddings, 0) AS embeddings,
@@ -209,7 +217,9 @@ final class SqliteIndexQueries {
       }
       var projectNameRows =
           String.join(", ", java.util.Collections.nCopies(projectScope.size(), "(?)"));
-      var sql = PROJECT_STATISTICS_QUERY.formatted(projectNameRows);
+      var sql =
+          PROJECT_STATISTICS_QUERY.formatted(
+              projectNameRows, EXTRACTABLE_FILE_TYPES_SQL, EXTRACTABLE_FILE_TYPES_SQL);
       try (var statement = connection.prepareStatement(sql)) {
         bindStringParameters(statement, 1, projectScope);
         try (var resultSet = statement.executeQuery()) {
@@ -222,6 +232,7 @@ final class SqliteIndexQueries {
                     resultSet.getLong("ready_documents"),
                     resultSet.getLong("pending_documents"),
                     resultSet.getLong("failed_documents"),
+                    resultSet.getLong("unsupported_documents"),
                     resultSet.getLong("lexical_documents"),
                     resultSet.getLong("chunks"),
                     resultSet.getLong("embeddings"),

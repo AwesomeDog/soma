@@ -137,6 +137,7 @@ public interface WorkspaceIndex {
       long ready,
       long pending,
       long failed,
+      long unsupported,
       long lexical,
       long chunks,
       long embeddings,
@@ -144,7 +145,7 @@ public interface WorkspaceIndex {
       String updatedAt) {
 
     public static ProjectStats empty() {
-      return new ProjectStats(0, 0, 0, 0, 0, 0, 0, 0, null);
+      return new ProjectStats(0, 0, 0, 0, 0, 0, 0, 0, 0, null);
     }
   }
 

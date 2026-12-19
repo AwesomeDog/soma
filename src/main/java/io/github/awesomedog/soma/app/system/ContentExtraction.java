@@ -197,15 +197,10 @@ public final class ContentExtraction {
 
   private EnumMap<FileType, String> desiredRecipeIds() {
     var desiredRecipeIds = new EnumMap<FileType, String>(FileType.class);
-    for (var type :
-        List.of(
-            FileType.PDF,
-            FileType.OFFICE,
-            FileType.EPUB,
-            FileType.IMAGE,
-            FileType.AUDIO,
-            FileType.VIDEO)) {
-      desiredRecipeIds.put(type, extractor.recipeId(type));
+    for (var type : FileType.values()) {
+      if (type.richMedia()) {
+        desiredRecipeIds.put(type, extractor.recipeId(type));
+      }
     }
     return desiredRecipeIds;
   }

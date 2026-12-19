@@ -109,7 +109,7 @@ WORKSPACE: -w/--workspace > directory-local > SOMA_DEFAULT_WORKSPACE > XDG 'main
 ## Core Concepts
 
 - **Project** — named file set: root + include/exclude globs + search-scope attributes. Name canonicalization: keep Unicode letters/numbers, `_`, `-`; each run of other chars → one `-`; strip leading/trailing `_`/`-`; reject empty result.
-- **Document** — one indexed file (`~/docs/api.md` in project `docs` → `soma://docs/api.md`). *Ready* = searchable; *pending*/*failed* = not.
+- **Document** — one indexed file (`~/docs/api.md` in project `docs` → `soma://docs/api.md`). *Ready* = searchable; *pending*/*failed* = not. Stats split failures.
 - **Workspace** — selects config and index DB at startup to isolate environments; owns no source files; only management command is `init`. Selection order: `-w` → nearest directory-local workspace upward from CWD → `SOMA_DEFAULT_WORKSPACE` → XDG workspace `main`. Names follow project canonicalization.
 - **Chunk** — document section used for embedding and semantic retrieval.
 - **Context** — descriptive text attached globally or to project paths; improves relevance and snippets.

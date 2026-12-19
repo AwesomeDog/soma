@@ -279,8 +279,13 @@ public final class SystemStatus {
 
     private static void renderStats(PrintWriter out, String indent, ProjectStats stats) {
       out.printf(
-          "%-20s%d total, %d ready, %d pending, %d failed%n",
-          indent + "Documents:", stats.documents(), stats.ready(), stats.pending(), stats.failed());
+          "%-20s%d total, %d ready, %d pending, %d failed, %d unsupported%n",
+          indent + "Documents:",
+          stats.documents(),
+          stats.ready(),
+          stats.pending(),
+          stats.failed(),
+          stats.unsupported());
       out.printf(
           "%-20s%d lexical, %d chunks, %d embeddings, %d vectors%n",
           indent + "Index:", stats.lexical(), stats.chunks(), stats.embeddings(), stats.vectors());
@@ -338,6 +343,7 @@ public final class SystemStatus {
           projects.stream().mapToLong(project -> project.stats().ready()).sum(),
           projects.stream().mapToLong(project -> project.stats().pending()).sum(),
           projects.stream().mapToLong(project -> project.stats().failed()).sum(),
+          projects.stream().mapToLong(project -> project.stats().unsupported()).sum(),
           projects.stream().mapToLong(project -> project.stats().lexical()).sum(),
           projects.stream().mapToLong(project -> project.stats().chunks()).sum(),
           projects.stream().mapToLong(project -> project.stats().embeddings()).sum(),
