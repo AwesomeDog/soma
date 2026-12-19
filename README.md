@@ -419,6 +419,16 @@ No. Soma bundles a local inference stack (`llama.cpp`) and downloads open-weight
 **Do I need a GPU?**
 No. Everything runs on CPU. A GPU mainly accelerates embedding and vision extraction.
 
+**Image extraction fails on Windows with an AMD integrated GPU. What do I do?**
+Some AMD drivers reset the GPU during vision extraction, leaving failed image documents and a
+`vk::Queue::submit: ErrorDeviceLost` message in the log. Force the local model server onto CPU
+for that session, then rerun the failed documents:
+
+```powershell
+$env:LLAMA_ARG_DEVICE = 'none'
+soma sync --retry-failed
+```
+
 **Does it modify or move my files?**
 No. Soma reads your files and writes its index elsewhere. Your folders stay untouched.
 
