@@ -143,7 +143,7 @@ public final class SystemStatus {
               + "has "
               + stats.failed()
               + " failed extraction document(s). Inspect the log, resolve the issue, then run "
-              + "`soma sync`.");
+              + "`soma sync --retry-failed`.");
     }
     if (stats.ready() > stats.lexical()) {
       warnings.add(prefix + "has ready documents missing lexical index rows. Run `soma sync`.");

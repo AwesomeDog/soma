@@ -439,7 +439,7 @@ By default under XDG state directories. Run `soma init` in a folder to keep conf
 searchable index travels with the directory.
 
 **Something looks stale or broken. What do I run?**
-`soma sync` for the normal cycle, `soma system scan` for a full re-read of every file, `soma status` for diagnostics.
+`soma sync` for the normal cycle, `soma sync --retry-failed` to retry failed extractions, `soma system scan` for a full re-read of every file, `soma status` for diagnostics.
 
 ## Development
 

@@ -10,6 +10,7 @@ import io.github.awesomedog.soma.exec.ActiveWorkspace;
 import io.micronaut.context.annotation.Prototype;
 import jakarta.inject.Inject;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
 
 @Prototype
 @Command(
@@ -25,6 +26,11 @@ public final class SyncCommand extends CliCommand {
 
   @Inject MaintenanceCycle maintenanceCycle;
 
+  @Option(
+      names = "--retry-failed",
+      description = "Requeue failed extractions before processing pending documents.")
+  boolean retryFailed;
+
   @Override
   public Integer call() {
     var invocation = SomaCommand.invocation(spec);
@@ -32,7 +38,12 @@ public final class SyncCommand extends CliCommand {
     try (var token = writeLock.acquire(workspace.lockFile(), spec.qualifiedName())) {
       invocation.emit(
           maintenanceCycle.sync(
-              workspace.configFile(), workspace.dbFile(), pull, token, progress(invocation)),
+              workspace.configFile(),
+              workspace.dbFile(),
+              pull,
+              token,
+              progress(invocation),
+              retryFailed),
           OutputFormat.text);
       return 0;
     }

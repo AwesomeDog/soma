@@ -7,6 +7,7 @@ import io.github.awesomedog.soma.app.common.AppException;
 import io.github.awesomedog.soma.app.ports.ConfigStore;
 import io.github.awesomedog.soma.app.ports.ContentExtractor;
 import io.github.awesomedog.soma.app.ports.SearchModels;
+import io.github.awesomedog.soma.app.ports.WorkspaceIndex;
 import io.github.awesomedog.soma.app.ports.WriteLock;
 import io.github.awesomedog.soma.app.system.ContentExtraction;
 import io.github.awesomedog.soma.app.system.EmbeddingGeneration;
@@ -103,7 +104,7 @@ class SystemMaintenanceIntegrationTest {
 
     var sync =
         maintenanceCycle.sync(
-            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {});
+            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
 
     assertSkippedExtractionCompletesSync(sync);
     assertThat(index.extractionWork()).extracting(work -> work.path()).containsExactly("scan.pdf");
@@ -115,7 +116,7 @@ class SystemMaintenanceIntegrationTest {
 
     var sync =
         maintenanceCycle.sync(
-            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {});
+            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
 
     assertSkippedExtractionCompletesSync(sync);
     assertThat(index.extractionWork())
@@ -140,7 +141,7 @@ class SystemMaintenanceIntegrationTest {
 
     var sync =
         maintenanceCycle.sync(
-            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {});
+            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
 
     assertThat(sync.phases().get(1).counts()).containsEntry("unchanged", 3);
     assertThat(
@@ -161,7 +162,7 @@ class SystemMaintenanceIntegrationTest {
 
     var sync =
         maintenanceCycle.sync(
-            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {});
+            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
 
     assertThat(sync.phases().get(1).counts()).containsEntry("removed", 1);
     assertThat(index.findDocument(database, "archive", "gamma.md", Long.MAX_VALUE)).isEmpty();
@@ -194,9 +195,97 @@ class SystemMaintenanceIntegrationTest {
     extractor.failures.put("runtime-failure.pdf", new IllegalStateException("Unexpected failure."));
     var sync =
         maintenanceCycle.sync(
-            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {});
+            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
 
     assertExtractionFailureResults(sync);
+  }
+
+  @Test
+  void retryFailedRequeuesFailedDocumentsAndReportsTheCount() throws Exception {
+    writePdf("app-failure.pdf");
+    extractor.failures.put(
+        "app-failure.pdf",
+        new AppException(
+            AppError.Code.OPERATION_FAILED, "Managed runtime rejected the image.", "Retry."));
+    maintenanceCycle.sync(
+        configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
+    assertDocumentStatus("app-failure.pdf", ExtractionStatus.FAILED);
+
+    extractor.failures.clear();
+    var retried =
+        maintenanceCycle.sync(
+            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, true);
+    assertThat(retried.phases().get(2).counts())
+        .containsEntry("requeued", 1)
+        .containsEntry("extracted", 1)
+        .containsEntry("failed", 0);
+    assertThat(retried.phases().get(2).message()).contains("Requeued 1 failed document(s)");
+    assertDocumentStatus("app-failure.pdf", ExtractionStatus.READY);
+
+    var again =
+        maintenanceCycle.sync(
+            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, true);
+    assertThat(again.phases().get(2).counts()).containsEntry("requeued", 0);
+    assertThat(again.phases().get(2).message()).doesNotContain("Requeued");
+  }
+
+  @Test
+  void retryFailedOnlyRequeuesDocumentsEligibleForExtraction() throws Exception {
+    writePdf("app-failure.pdf");
+    extractor.failures.put(
+        "app-failure.pdf",
+        new AppException(
+            AppError.Code.OPERATION_FAILED, "Managed runtime rejected the image.", "Retry."));
+    maintenanceCycle.sync(
+        configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
+
+    assertThat(index.retryFailedExtraction()).isEqualTo(1);
+    assertThat(index.extractionWork())
+        .extracting(work -> work.path())
+        .containsExactly("app-failure.pdf");
+    assertThat(index.listDocuments(database, "docs", ""))
+        .filteredOn(document -> document.status() == ExtractionStatus.PENDING)
+        .allSatisfy(
+            document ->
+                assertThat(document.fileType().value())
+                    .isIn("pdf", "office", "epub", "image", "audio", "video"));
+    assertThat(index.retryFailedExtraction()).isZero();
+  }
+
+  @Test
+  void retryFailedProcessesOnlyRequeuedDocuments() throws Exception {
+    writePdf("app-failure.pdf");
+    extractor.failures.put(
+        "app-failure.pdf",
+        new AppException(
+            AppError.Code.OPERATION_FAILED, "Managed runtime rejected the image.", "Retry."));
+    maintenanceCycle.sync(
+        configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
+    var idsBefore =
+        index.documentSnapshots().stream().map(WorkspaceIndex.DocumentSnapshot::id).toList();
+    var extractionCallsBefore = extractor.calls;
+    var embeddingCallsBefore = searchModels.embeddingCalls;
+    var vectorsBefore = vectorCount(List.of("docs", "archive"));
+
+    extractor.failures.clear();
+    extractor.body = "Requeued pdf body";
+    var retried =
+        maintenanceCycle.sync(
+            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, true);
+
+    assertThat(retried.phases().get(1).counts()).containsEntry("upserted", 0);
+    assertThat(retried.phases().get(2).counts())
+        .containsEntry("processed", 1)
+        .containsEntry("requeued", 1)
+        .containsEntry("extracted", 1);
+    assertThat(extractor.calls - extractionCallsBefore).isEqualTo(1);
+    assertThat(index.documentSnapshots().stream().map(WorkspaceIndex.DocumentSnapshot::id).toList())
+        .containsExactlyInAnyOrderElementsOf(idsBefore);
+    assertThat(searchModels.embeddingCalls - embeddingCallsBefore).isEqualTo(1);
+    assertThat(vectorCount(List.of("docs", "archive"))).isEqualTo(vectorsBefore + 1);
+    assertThat(
+            index.findDocument(database, "docs", "alpha.md", Long.MAX_VALUE).orElseThrow().body())
+        .contains("Alpha searchable text");
   }
 
   @Test
@@ -269,7 +358,7 @@ class SystemMaintenanceIntegrationTest {
     var embeddingCalls = searchModels.embeddingCalls;
     var sync =
         maintenanceCycle.sync(
-            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {});
+            configFile, database, artifactPullReport(), WRITE_LOCK, ignored -> {}, false);
     assertThat(sync.phases())
         .extracting(OperationReport::action)
         .containsExactly("pull", "scan", "extract", "embed", "clean");

@@ -216,6 +216,11 @@ public final class SqliteWorkspaceIndex implements WorkspaceIndex, AutoCloseable
   }
 
   @Override
+  public synchronized int retryFailedExtraction() {
+    return documents.retryFailedExtraction();
+  }
+
+  @Override
   public synchronized List<ExtractionWork> extractionWork() {
     return documents.extractionWork();
   }

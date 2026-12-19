@@ -36,14 +36,16 @@ public final class MaintenanceCycle {
       Path databaseFile,
       OperationReport artifactPullReport,
       WriteLock.Token token,
-      Consumer<ProgressEvent> progress) {
+      Consumer<ProgressEvent> progress,
+      boolean retryFailed) {
     var progressEvents = progress == null ? (Consumer<ProgressEvent>) ignored -> {} : progress;
     var config = configStore.load(configFile);
     return new SyncReport(
         List.of(
             artifactPullReport,
             projectScanning.scanIncrementally(config, databaseFile, token, progressEvents),
-            contentExtraction.extractPending(config, databaseFile, token, progressEvents),
+            contentExtraction.extractPending(
+                config, databaseFile, token, progressEvents, retryFailed),
             embeddingGeneration.generate(config, databaseFile, List.of(), token, progressEvents),
             indexCleanup.removeOrphans(databaseFile, token)));
   }

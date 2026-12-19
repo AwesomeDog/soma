@@ -263,6 +263,27 @@ final class SqliteDocumentStore {
     }
   }
 
+  int retryFailedExtraction() {
+    try {
+      return workspaceIndex.executeTransaction(
+          connection -> {
+            try (var statement =
+                connection.prepareStatement(
+                    """
+                    UPDATE documents
+                    SET extraction_status = 'pending', updated_at = CURRENT_TIMESTAMP
+                    WHERE extraction_status = 'failed'
+                      AND source_hash IS NOT NULL
+                      AND file_type IN ('pdf', 'office', 'epub', 'image', 'audio', 'video')
+                    """)) {
+              return statement.executeUpdate();
+            }
+          });
+    } catch (SQLException e) {
+      throw databaseFailure("Could not requeue failed extractions.", "Run `soma sync`.", e);
+    }
+  }
+
   private void invalidateExtractionForRecipeChange(
       String key, String desiredRecipeId, List<FileType> fileTypes) throws SQLException {
     if (workspaceIndex.hasActiveRecipe(key, desiredRecipeId)) {

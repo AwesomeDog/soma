@@ -112,7 +112,7 @@ Keep FTS, chunks, embeddings, and vectors aligned with the active recipes:
 - Ordinary sync treats matching mtime and size as unchanged without recomputing `source_hash`; content changes that preserve both values require a full scan to discover.
 - After inspecting a rich/media source, reuse its existing body only when the scanned and stored `source_hash` values are both non-null and equal and the relevant workspace extraction recipe is current. Office and EPUB bodies are Markdown produced by the current managed converter.
 - A matching `source_hash` with changed mtime or size updates only source metadata. A changed or missing `source_hash` makes the previous extraction stale and returns the document to processing.
-- A failed rich/media document with the same non-null `source_hash` stays failed during an ordinary scan. A source or relevant extraction-recipe change makes it pending again.
+- A failed rich/media document with the same non-null `source_hash` stays failed during an ordinary scan. A source or relevant extraction-recipe change makes it pending again. `soma sync --retry-failed` also makes it pending again before the extract phase.
 
 ### Processing Cache Identity
 

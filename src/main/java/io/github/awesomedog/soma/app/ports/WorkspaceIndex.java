@@ -39,6 +39,8 @@ public interface WorkspaceIndex {
 
   void invalidateExtractionForRecipeChanges(Map<FileType, String> desiredRecipeIds);
 
+  int retryFailedExtraction();
+
   List<ExtractionWork> extractionWork();
 
   void publishExtraction(long documentId, String contentHash, String extractedBody);

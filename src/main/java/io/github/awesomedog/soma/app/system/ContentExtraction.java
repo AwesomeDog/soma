@@ -45,31 +45,35 @@ public final class ContentExtraction {
 
   public OperationReport extractPending(
       Path configFile, Path databaseFile, WriteLock.Token token, Consumer<ProgressEvent> progress) {
-    return extractPending(configStore.load(configFile), databaseFile, token, progress);
+    return extractPending(configStore.load(configFile), databaseFile, token, progress, false);
   }
 
   OperationReport extractPending(
       SomaConfig config,
       Path databaseFile,
       WriteLock.Token token,
-      Consumer<ProgressEvent> progress) {
+      Consumer<ProgressEvent> progress,
+      boolean retryFailed) {
     var startNanos = System.nanoTime();
     var progressEvents = progress == null ? (Consumer<ProgressEvent>) ignored -> {} : progress;
     workspaceIndex.openExistingForWrite(databaseFile, token);
     var desiredRecipeIds = desiredRecipeIds();
     workspaceIndex.invalidateExtractionForRecipeChanges(desiredRecipeIds);
     workspaceIndex.rebuildLexicalIndexForRecipe(LexicalProjector.recipeId());
+    var requeued = retryFailed ? workspaceIndex.retryFailedExtraction() : 0;
     var extractionWorkItems = workspaceIndex.extractionWork();
     if (extractionWorkItems.isEmpty()) {
       return new OperationReport(
-              "extract", "No pending rich/media extractions.", Map.of("processed", 0))
+              "extract",
+              "No pending rich/media extractions." + requeuedSuffix(requeued),
+              Map.of("processed", 0, "requeued", requeued))
           .withDuration(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos));
     }
     var projectConfigByName = mapProjectConfigsByName(config.projects());
     var extractionSummary =
         processExtractionWork(
             extractionWorkItems, projectConfigByName, desiredRecipeIds, progressEvents);
-    return completedExtractionReport(extractionWorkItems.size(), extractionSummary)
+    return completedExtractionReport(extractionWorkItems.size(), extractionSummary, requeued)
         .withDuration(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos));
   }
 
@@ -112,7 +116,7 @@ public final class ContentExtraction {
   }
 
   private static OperationReport completedExtractionReport(
-      int processedDocumentCount, ExtractionSummary extractionSummary) {
+      int processedDocumentCount, ExtractionSummary extractionSummary, int requeued) {
     return new OperationReport(
         "extract",
         "Processed "
@@ -123,7 +127,8 @@ public final class ContentExtraction {
             + extractionSummary.failedDocumentCount()
             + " failed, "
             + extractionSummary.skippedDocumentCount()
-            + " skipped.",
+            + " skipped."
+            + requeuedSuffix(requeued),
         Map.of(
             "processed",
             processedDocumentCount,
@@ -132,7 +137,13 @@ public final class ContentExtraction {
             "failed",
             extractionSummary.failedDocumentCount(),
             "skipped",
-            extractionSummary.skippedDocumentCount()));
+            extractionSummary.skippedDocumentCount(),
+            "requeued",
+            requeued));
+  }
+
+  private static String requeuedSuffix(int requeued) {
+    return requeued > 0 ? " Requeued " + requeued + " failed document(s)." : "";
   }
 
   private ExtractionOutcome processExtractionWorkItem(

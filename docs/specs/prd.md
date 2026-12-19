@@ -52,7 +52,7 @@ soma
 │   ├── rename <old> <new>                     # Rename project
 │   └── show <name>                            # Show project details
 │
-├── sync                                       # Everyday maintenance cycle
+├── sync [--retry-failed]                      # Everyday maintenance cycle
 │
 ├── search (s)                                 # Search entry point
 │   ├── [hybrid (h)]                           # Default: hybrid search: lexical + vector + HyDE
@@ -273,10 +273,13 @@ soma project show docs
 
 Run one foreground maintenance cycle (`pull → scan → extract → embed → clean`), then exit. Workspace-writing phases coordinate through the shared write lock. `clean` only removes orphaned index records; `sync` performs no cache maintenance. The scan phase reuses indexed paths with unchanged mtime and size without reading or hashing; metadata-preserving content changes stay stale until `soma system scan`.
 
-Options: none.
+Options:
+
+- `--retry-failed`: Before the extract phase, return failed rich/media extractions with a non-null `source_hash` to `pending`. Idempotent; the count appears in the extract report as `Requeued N failed document(s)`
 
 ```bash
 soma sync
+soma sync --retry-failed
 ```
 
 ### Search
