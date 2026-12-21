@@ -23,6 +23,7 @@ import java.util.UUID;
 public final class LlamaRuntime {
 
   private static final String SERVER_ARTIFACT_ID = "llama-server";
+  private static final String FFMPEG_ARTIFACT_ID = "ffmpeg";
   private static final int PORT_START = 8088;
   private static final int PORT_END = 8187;
   private static final int MAX_LOADED_MODELS = 5;
@@ -70,6 +71,9 @@ public final class LlamaRuntime {
   private ManagedProcesses.Launch launch() throws IOException {
     var artifacts = managedArtifacts.ensurePresent(requiredArtifactIds().toArray(String[]::new));
     var executable = artifacts.get(SERVER_ARTIFACT_ID);
+    // webp decoding spawns ffmpeg/ffprobe; without this directory the server only searches PATH.
+    var ffmpegDirectory =
+        artifacts.get(FFMPEG_ARTIFACT_ID).getParent().toAbsolutePath().normalize();
     var port = ManagedProcesses.findAvailablePort(PORT_START, PORT_END);
     var preset = writeModelPreset(executable.getParent(), artifacts);
     return new ManagedProcesses.Launch(
@@ -83,7 +87,9 @@ public final class LlamaRuntime {
             preset.toString(),
             "--models-max",
             String.valueOf(MAX_LOADED_MODELS),
-            "--models-autoload"),
+            "--models-autoload",
+            "--video-ffmpeg-dir",
+            ffmpegDirectory.toString()),
         executable.getParent(),
         port,
         preset);
@@ -94,6 +100,7 @@ public final class LlamaRuntime {
     for (var role : ModelRole.values()) {
       ids.addAll(role.runtimeArtifactIds());
     }
+    ids.add(FFMPEG_ARTIFACT_ID);
     return List.copyOf(ids);
   }
 

@@ -229,10 +229,15 @@ class LlamaRuntimeTest {
   }
 
   private void assertLazyLlamaConfiguration() throws Exception {
+    var ffmpegDirectory =
+        temporaryDirectory
+            .resolve("data/live/ffmpeg")
+            .resolve(Hashing.sha256HexUtf8("GGUFmodel").substring(0, 6));
     assertThat(Files.readString(temporaryDirectory.resolve("launch.txt"), UTF_8))
         .contains(
             "--models-max\n5\n",
             "--models-autoload\n",
+            "--video-ffmpeg-dir\n" + ffmpegDirectory + "\n",
             "[EMBED]",
             "[EXPAND]",
             "[RERANK]",
@@ -334,7 +339,17 @@ class LlamaRuntimeTest {
                   "entry": "%s",
                   "executable": true
                 },
-                %s
+                %s,
+                {
+                  "id": "ffmpeg",
+                  "version": "1",
+                  "platform": "%s",
+                  "url": "%s/ffmpeg",
+                  "sha256": "%s",
+                  "format": "file",
+                  "entry": "%s",
+                  "executable": true
+                }
               ]
             }
             """
@@ -343,7 +358,11 @@ class LlamaRuntimeTest {
             endpoint,
             Hashing.sha256HexUtf8(script),
             HostPlatform.current().isWindows() ? "llama-server.cmd" : "llama-server",
-            modelArtifacts);
+            modelArtifacts,
+            HostPlatform.current().id(),
+            endpoint,
+            modelSha256,
+            HostPlatform.current().isWindows() ? "ffmpeg.exe" : "ffmpeg");
   }
 
   private Path llamaRuntimeDirectory(String script) {
