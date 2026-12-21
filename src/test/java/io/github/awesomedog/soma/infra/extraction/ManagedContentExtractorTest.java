@@ -8,6 +8,7 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.github.awesomedog.soma.app.common.AppError;
 import io.github.awesomedog.soma.app.common.AppException;
+import io.github.awesomedog.soma.domain.document.FileSignatures;
 import io.github.awesomedog.soma.domain.document.FileType;
 import io.github.awesomedog.soma.infra.cache.ProcessingCache;
 import io.github.awesomedog.soma.infra.runtime.LlamaRuntime;
@@ -166,7 +167,7 @@ class ManagedContentExtractorTest {
       assertThat(Files.readAllBytes(source)).isEqualTo(original);
       assertThat(visionRequest.get())
           .contains("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(preprocessed));
-      assertThat(Hashing.sha256Hex(requestImageBytes(ocrRequest.get()))).isEqualTo(sourceHash);
+      assertThat(requestImageBytes(ocrRequest.get())).isEqualTo(preprocessed);
       assertThat(command.get())
           .containsExactly(
               ffmpeg.toString(),
@@ -193,6 +194,80 @@ class ManagedContentExtractorTest {
     } finally {
       server.stop(0);
     }
+  }
+
+  @Test
+  void transcodesImageFormatsThatRuntimesCannotDecode() throws Exception {
+    var visionRequest = new AtomicReference<String>();
+    var ocrRequest = new AtomicReference<String>();
+    var server =
+        imageExtractionServer(new AtomicInteger(), new AtomicInteger(), visionRequest, ocrRequest);
+    try {
+      var original = new byte[] {0, 0, 0, 0x24, 'f', 't', 'y', 'p', 'h', 'e', 'i', 'c', 0, 0, 0, 0};
+      var source = Files.write(temporaryDirectory.resolve("photo.heic"), original);
+      var ffmpeg = Files.writeString(temporaryDirectory.resolve("ffmpeg"), "tool");
+      var transcoded = new byte[] {(byte) 0xff, (byte) 0xd8, (byte) 0xff, 7, 8, 9};
+      var calls = new AtomicInteger();
+      var extractor =
+          imageExtractor(
+              server,
+              new ArrayList<String>(),
+              id -> {
+                assertThat(id).isEqualTo("ffmpeg");
+                return ffmpeg;
+              },
+              (arguments, directory) -> {
+                calls.incrementAndGet();
+                writeBytes(Path.of(arguments.getLast()), transcoded);
+                return "";
+              });
+
+      var result = extractor.extract(source, FileType.IMAGE);
+
+      assertThat(result.sourceHash()).isEqualTo(Hashing.sha256Hex(original));
+      assertThat(result.body()).contains("A diagram with an API gateway").contains("RawOCRtext");
+      assertThat(visionRequest.get())
+          .contains("data:image/jpeg;base64," + Base64.getEncoder().encodeToString(transcoded));
+      assertThat(requestImageBytes(ocrRequest.get())).isEqualTo(transcoded);
+      assertThat(calls).hasValue(1);
+    } finally {
+      server.stop(0);
+    }
+  }
+
+  @Test
+  void detectsAdditionalImageSignatures() {
+    assertThat(FileSignatures.imageMediaType("8BPS".getBytes(UTF_8)))
+        .isEqualTo("image/vnd.adobe.photoshop");
+    assertThat(FileSignatures.imageMediaType("qoif".getBytes(UTF_8))).isEqualTo("image/qoi");
+    assertThat(FileSignatures.imageMediaType("DDS ".getBytes(UTF_8))).isEqualTo("image/vnd-ms.dds");
+    assertThat(FileSignatures.imageMediaType(new byte[] {'v', '/', '1', 0x01}))
+        .isEqualTo("image/x-exr");
+    assertThat(FileSignatures.imageMediaType(new byte[] {0, 0, 1, 0})).isEqualTo("image/x-icon");
+    assertThat(
+            FileSignatures.imageMediaType(
+                new byte[] {0, 0, 0, 0x0c, 'j', 'P', ' ', ' ', '\r', '\n', (byte) 0x87, '\n'}))
+        .isEqualTo("image/jp2");
+    assertThat(FileSignatures.imageMediaType(new byte[] {0x01, (byte) 0xda}))
+        .isEqualTo("image/x-sgi");
+    assertThat(FileSignatures.imageMediaType(new byte[] {0x0a, 0x05, 0x01, 0x08}))
+        .isEqualTo("image/x-pcx");
+    assertThat(FileSignatures.imageMediaType("P6\n900 420\n255\n".getBytes(UTF_8)))
+        .isEqualTo("image/x-portable-anymap");
+    assertThat(
+            FileSignatures.imageMediaType(
+                new byte[] {
+                  0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, (byte) 0x84, 3, (byte) 0xa4, 1, 24, 0
+                }))
+        .isEqualTo("image/x-targa");
+    assertThat(FileSignatures.detect("P6\n900 420\n255\n".getBytes(UTF_8)))
+        .isEqualTo(FileType.IMAGE);
+    assertThat(
+            FileSignatures.imageMediaType(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"/>".getBytes(UTF_8)))
+        .isNull();
+    assertThat(FileSignatures.detect(new byte[] {'i', 'c', 'n', 's', 0, 1, (byte) 0xfd, 'J'}))
+        .isEqualTo(FileType.OTHER);
   }
 
   @Test

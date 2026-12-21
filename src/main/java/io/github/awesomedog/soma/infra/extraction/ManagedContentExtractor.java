@@ -35,8 +35,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -68,6 +70,9 @@ public final class ManagedContentExtractor implements ContentExtractor {
           + "force_original_aspect_ratio=decrease:force_divisible_by=2";
   private static final List<String> VISION_ARTIFACTS = List.of("vision", "vision-mmproj");
   private static final List<String> OCR_ARTIFACTS = List.of("rapidocr");
+  // HEIF/EXR fail OCR decoding; ICO decodes as noise in vision.
+  private static final Set<String> TRANSCODED_IMAGE_MEDIA_TYPES =
+      Set.of("image/heic", "image/heif", "image/x-exr", "image/x-icon");
   private static final String VISION_PROMPT =
       "Describe this image for document search. Focus on visible text, objects, layout, "
           + "diagrams, screenshots, charts, and labels. Return concise searchable prose.";
@@ -271,8 +276,18 @@ public final class ManagedContentExtractor implements ContentExtractor {
   private Extraction extractImage(Path source) {
     var bytes = readImageSourceBytes(source);
     var sourceHash = Hashing.sha256Hex(bytes);
-    var vision = describeImage(source, bytes, sourceHash);
-    var ocr = readOcrText(bytes, sourceHash);
+    var converted = new AtomicReference<byte[]>();
+    Supplier<byte[]> imageBytes =
+        () -> {
+          var value = converted.get();
+          if (value == null) {
+            value = needsImageConversion(bytes) ? preprocessImage(source) : bytes;
+            converted.set(value);
+          }
+          return value;
+        };
+    var vision = describeImage(imageBytes, sourceHash);
+    var ocr = readOcrText(imageBytes, sourceHash);
     var sections = new ArrayList<String>(2);
     if (!vision.isBlank()) {
       sections.add(vision);
@@ -285,19 +300,15 @@ public final class ManagedContentExtractor implements ContentExtractor {
     return new Extraction(sourceHash, body);
   }
 
-  private String describeImage(Path source, byte[] bytes, String sourceHash) {
+  private String describeImage(Supplier<byte[]> imageBytes, String sourceHash) {
     var recipeId = imageDescriptionRecipeId();
     var cached = readNonBlankCache("image.describe", recipeId, sourceHash);
     if (cached.isPresent()) {
       return cached.get();
     }
-    var visionBytes =
-        bytes.length > MAX_DIRECT_VISION_IMAGE_BYTES ? preprocessImage(source) : bytes;
+    var bytes = imageBytes.get();
     var dataUrl =
-        "data:"
-            + imageMediaType(visionBytes)
-            + ";base64,"
-            + Base64.getEncoder().encodeToString(visionBytes);
+        "data:" + imageMediaType(bytes) + ";base64," + Base64.getEncoder().encodeToString(bytes);
     var request =
         Map.of(
             "model",
@@ -322,6 +333,13 @@ public final class ManagedContentExtractor implements ContentExtractor {
       cache.write("image.describe", recipeId, sourceHash, description);
     }
     return description;
+  }
+
+  private static boolean needsImageConversion(byte[] bytes) {
+    var mediaType = FileSignatures.imageMediaType(bytes);
+    return bytes.length > MAX_DIRECT_VISION_IMAGE_BYTES
+        || mediaType == null
+        || TRANSCODED_IMAGE_MEDIA_TYPES.contains(mediaType);
   }
 
   private byte[] preprocessImage(Path source) {
@@ -359,14 +377,14 @@ public final class ManagedContentExtractor implements ContentExtractor {
     }
   }
 
-  private String readOcrText(byte[] bytes, String sourceHash) {
+  private String readOcrText(Supplier<byte[]> imageBytes, String sourceHash) {
     var recipeId = ocrRecipeId();
     var cached =
         cache.read("ocr.text", recipeId, sourceHash).filter(value -> value.equals(value.strip()));
     if (cached.isPresent()) {
       return cached.get();
     }
-    var ocr = readOcr(bytes);
+    var ocr = readOcr(imageBytes.get());
     cache.write("ocr.text", recipeId, sourceHash, ocr);
     return ocr;
   }

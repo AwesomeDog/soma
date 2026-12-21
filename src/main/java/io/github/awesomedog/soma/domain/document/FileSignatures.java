@@ -57,15 +57,72 @@ public final class FileSignatures {
     if (isRiffType(bytes, "WEBP")) {
       return "image/webp";
     }
-    if (!hasIsoBaseMediaBrand(bytes)) {
-      return null;
+    if (hasIsoBaseMediaBrand(bytes)) {
+      return switch (new String(bytes, 8, 4, StandardCharsets.US_ASCII)) {
+        case "avif", "avis" -> "image/avif";
+        case "heic", "heix", "hevc", "hevx" -> "image/heic";
+        case "mif1", "msf1" -> "image/heif";
+        default -> null;
+      };
     }
-    return switch (new String(bytes, 8, 4, StandardCharsets.US_ASCII)) {
-      case "avif", "avis" -> "image/avif";
-      case "heic", "heix", "hevc", "hevx" -> "image/heic";
-      case "mif1", "msf1" -> "image/heif";
-      default -> null;
-    };
+    if (startsWith(bytes, ascii("8BPS"))) {
+      return "image/vnd.adobe.photoshop";
+    }
+    if (startsWith(bytes, ascii("qoif"))) {
+      return "image/qoi";
+    }
+    if (startsWith(bytes, ascii("DDS "))) {
+      return "image/vnd-ms.dds";
+    }
+    if (startsWith(bytes, new byte[] {'v', '/', '1', 0x01})) {
+      return "image/x-exr";
+    }
+    if (startsWith(bytes, new byte[] {0x00, 0x00, 0x01, 0x00})) {
+      return "image/x-icon";
+    }
+    if (startsWith(
+        bytes,
+        new byte[] {0x00, 0x00, 0x00, 0x0c, 'j', 'P', ' ', ' ', '\r', '\n', (byte) 0x87, '\n'})) {
+      return "image/jp2";
+    }
+    if (startsWith(bytes, new byte[] {0x01, (byte) 0xda})) {
+      return "image/x-sgi";
+    }
+    if (isPcx(bytes)) {
+      return "image/x-pcx";
+    }
+    if (isPnm(bytes)) {
+      return "image/x-portable-anymap";
+    }
+    if (isTga(bytes)) {
+      return "image/x-targa";
+    }
+    return null;
+  }
+
+  private static boolean isPcx(byte[] bytes) {
+    return bytes.length >= 4
+        && bytes[0] == 0x0a
+        && (bytes[1] == 0 || bytes[1] == 2 || bytes[1] == 3 || bytes[1] == 4 || bytes[1] == 5)
+        && bytes[2] == 1
+        && (bytes[3] == 1 || bytes[3] == 2 || bytes[3] == 4 || bytes[3] == 8);
+  }
+
+  private static boolean isPnm(byte[] bytes) {
+    return bytes.length >= 3
+        && bytes[0] == 'P'
+        && bytes[1] >= '1'
+        && bytes[1] <= '6'
+        && (bytes[2] == ' ' || bytes[2] == '\n' || bytes[2] == '\r' || bytes[2] == '\t');
+  }
+
+  private static boolean isTga(byte[] bytes) {
+    return bytes.length >= 18
+        && bytes[1] == 0
+        && (bytes[2] == 2 || bytes[2] == 3 || bytes[2] == 10 || bytes[2] == 11)
+        && (bytes[12] != 0 || bytes[13] != 0)
+        && (bytes[14] != 0 || bytes[15] != 0)
+        && (bytes[16] == 8 || bytes[16] == 16 || bytes[16] == 24 || bytes[16] == 32);
   }
 
   private static boolean isJpeg(byte[] prefix) {
