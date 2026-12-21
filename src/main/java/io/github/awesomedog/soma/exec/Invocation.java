@@ -10,11 +10,15 @@ import java.io.StringWriter;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 public final class Invocation {
 
   private static final int PROGRESS_BAR_WIDTH = 30;
   private static final long PLAIN_PROGRESS_INTERVAL_NANOS = Duration.ofSeconds(1).toNanos();
+  private static final long ETA_WARMUP_NANOS = Duration.ofSeconds(3).toNanos();
+  private static final String AUTOWRAP_OFF = "\033[?7l";
+  private static final String AUTOWRAP_ON = "\033[?7h";
 
   private final PrintWriter out;
   private final PrintWriter err;
@@ -26,6 +30,9 @@ public final class Invocation {
   private int progressLineWidth = -1;
   private ProgressEvent currentProgress;
   private long lastPlainProgressNanos;
+  private long progressStartNanos;
+  private long progressStartCompleted;
+  private boolean autowrapOff;
 
   private Invocation(
       PrintWriter out,
@@ -94,6 +101,10 @@ public final class Invocation {
       }
       return;
     }
+    if (!sameProgress(event)) {
+      progressStartNanos = System.nanoTime();
+      progressStartCompleted = event.completed();
+    }
     if (!tty) {
       writePlainProgress(event);
       return;
@@ -104,7 +115,7 @@ public final class Invocation {
     currentProgress = event;
     var line =
         event.total() > 0 && event.unit() == ProgressEvent.WorkUnit.FILES
-            ? event.message() + ": " + event.completed() + "/" + event.total()
+            ? filesLine(event)
             : progressLine(event);
     writeProgressLine(line);
     if (complete(event)) {
@@ -113,6 +124,7 @@ public final class Invocation {
   }
 
   public void finishProgress() {
+    restoreAutowrap();
     if (tty && progressLineWidth >= 0) {
       err.println();
       err.flush();
@@ -159,32 +171,52 @@ public final class Invocation {
 
   private boolean sameProgress(ProgressEvent event) {
     return currentProgress != null
-        && currentProgress.message().equals(event.message())
-        && currentProgress.unit() == event.unit();
+        && currentProgress.unit() == event.unit()
+        && Objects.equals(currentProgress.total(), event.total());
   }
 
   private void writeProgressLine(String line) {
+    if (tty) {
+      err.print(AUTOWRAP_OFF);
+      autowrapOff = true;
+    }
     err.print('\r');
     err.print(line);
     if (progressLineWidth > line.length()) {
       err.print(" ".repeat(progressLineWidth - line.length()));
     }
     err.flush();
+    restoreAutowrap();
     progressLineWidth = line.length();
   }
 
-  private static String plainProgressLine(ProgressEvent event) {
-    var label = event.message();
-    var completed = event.completed();
-    var total = event.total();
-    if (event.unit() == ProgressEvent.WorkUnit.FILES && total > 0) {
-      return label + ": " + completed + "/" + total;
+  private void restoreAutowrap() {
+    if (tty && autowrapOff) {
+      err.print(AUTOWRAP_ON);
+      err.flush();
+      autowrapOff = false;
     }
-    var line = label + ": " + measure(event);
-    return total > 0 ? line + " (" + (int) (fraction(event) * 100) + "%)" : line;
   }
 
-  private static String progressLine(ProgressEvent event) {
+  private String plainProgressLine(ProgressEvent event) {
+    var label = event.message();
+    var total = event.total();
+    if (event.unit() == ProgressEvent.WorkUnit.FILES && total > 0) {
+      return filesLine(event);
+    }
+    var line = label + ": " + measure(event);
+    return total > 0
+        ? line + " (" + (int) (fraction(event) * 100) + "%)" + etaSuffix(event)
+        : line + etaSuffix(event);
+  }
+
+  private String filesLine(ProgressEvent event) {
+    var prefix = String.format(Locale.ROOT, "[%2d/%d]  ", event.completed(), event.total());
+    var eta = etaText(event);
+    return prefix + (eta.isEmpty() ? "" : eta + "   ") + event.message();
+  }
+
+  private String progressLine(ProgressEvent event) {
     var line = new StringBuilder("  ").append(event.message()).append("  ");
     if (event.total() > 0) {
       var fraction = fraction(event);
@@ -194,7 +226,23 @@ public final class Invocation {
     } else {
       line.append(measure(event));
     }
-    return line.toString();
+    return line.toString() + etaSuffix(event);
+  }
+
+  private String etaSuffix(ProgressEvent event) {
+    var eta = etaText(event);
+    return eta.isEmpty() ? "" : "  " + eta;
+  }
+
+  private String etaText(ProgressEvent event) {
+    var done = event.completed() - progressStartCompleted;
+    var left = event.total() - event.completed();
+    var elapsed = System.nanoTime() - progressStartNanos;
+    if (done < 2 || left <= 0 || elapsed < ETA_WARMUP_NANOS) {
+      return "";
+    }
+    var millis = TimeUnit.NANOSECONDS.toMillis(elapsed) * left / done;
+    return "~" + DisplayFormat.duration(millis) + " left";
   }
 
   private static String measure(ProgressEvent event) {

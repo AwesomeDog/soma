@@ -4,6 +4,7 @@ import static io.github.awesomedog.soma.app.common.AppError.Code.OPERATION_FAILE
 
 import io.github.awesomedog.soma.app.common.AppException;
 import io.github.awesomedog.soma.app.common.ProgressEvent;
+import io.github.awesomedog.soma.app.common.ProgressEvent.WorkUnit;
 import io.github.awesomedog.soma.app.ports.ConfigStore;
 import io.github.awesomedog.soma.app.ports.ContentExtractor;
 import io.github.awesomedog.soma.app.ports.WorkspaceIndex;
@@ -90,9 +91,11 @@ public final class ContentExtraction {
       var virtualDocumentPath =
           new VirtualPath(extractionWorkItem.project(), extractionWorkItem.path()).toString();
       progressEvents.accept(
-          ProgressEvent.message(
-              formatExtractionProgress(
-                  position + 1, extractionWorkItems.size(), virtualDocumentPath, "Extracting")));
+          ProgressEvent.update(
+              formatExtractionProgress(virtualDocumentPath, "Extracting"),
+              position + 1,
+              extractionWorkItems.size(),
+              WorkUnit.FILES));
       var extractionOutcome =
           processExtractionWorkItem(
               extractionWorkItem,
@@ -104,13 +107,17 @@ public final class ContentExtraction {
         case FAILED -> failedDocumentCount++;
         case SKIPPED -> skippedDocumentCount++;
       }
+      if (extractionOutcome.disposition() != ExtractionDisposition.EXTRACTED) {
+        progressEvents.accept(
+            ProgressEvent.message(
+                "Warning: " + virtualDocumentPath + " - " + extractionOutcome.progressStatus()));
+      }
       progressEvents.accept(
-          ProgressEvent.message(
-              formatExtractionProgress(
-                  position + 1,
-                  extractionWorkItems.size(),
-                  virtualDocumentPath,
-                  extractionOutcome.progressStatus())));
+          ProgressEvent.update(
+              formatExtractionProgress(virtualDocumentPath, extractionOutcome.progressStatus()),
+              position + 1,
+              extractionWorkItems.size(),
+              WorkUnit.FILES));
     }
     return new ExtractionSummary(extractedDocumentCount, failedDocumentCount, skippedDocumentCount);
   }
@@ -247,15 +254,8 @@ public final class ContentExtraction {
   }
 
   private static String formatExtractionProgress(
-      int currentDocument, int totalDocuments, String virtualDocumentPath, String progressStatus) {
-    return "["
-        + currentDocument
-        + "/"
-        + totalDocuments
-        + "] "
-        + virtualDocumentPath
-        + " - "
-        + progressStatus;
+      String virtualDocumentPath, String progressStatus) {
+    return progressStatus + " - " + virtualDocumentPath;
   }
 
   private enum ExtractionDisposition {
