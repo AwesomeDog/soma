@@ -279,7 +279,8 @@ final class SqliteIndexQueries {
         var lexicalHits = new ArrayList<SearchHit>();
         while (resultSet.next() && lexicalHits.size() < limit) {
           var hit = readLexicalSearchHit(resultSet);
-          if (!verifyOriginalPhrases || matchesOriginalPhrases(query, hit.evidenceBody())) {
+          if (!verifyOriginalPhrases
+              || matchesOriginalPhrases(query, hit.evidenceBody(), hit.title(), hit.path())) {
             lexicalHits.add(hit);
           }
         }
@@ -521,13 +522,15 @@ final class SqliteIndexQueries {
     return LexicalProjector.containsCjk(raw);
   }
 
-  private static boolean matchesOriginalPhrases(LexicalQuery query, String body) {
-    var normalizedBody = normalizeOriginalText(body);
+  private static boolean matchesOriginalPhrases(LexicalQuery query, String... texts) {
+    var normalizedTexts =
+        List.of(texts).stream().map(SqliteIndexQueries::normalizeOriginalText).toList();
     for (var clause : query.clauses()) {
       if (!clause.phrase() || !requiresOriginalPhraseVerification(clause.text())) {
         continue;
       }
-      var containsPhrase = normalizedBody.contains(normalizeOriginalText(clause.text()));
+      var phrase = normalizeOriginalText(clause.text());
+      var containsPhrase = normalizedTexts.stream().anyMatch(text -> text.contains(phrase));
       if (containsPhrase == clause.excluded()) {
         return false;
       }

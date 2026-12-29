@@ -166,6 +166,20 @@ class SearchCommandIntegrationTest {
   }
 
   @Test
+  void cjkPhrasesMatchTitlesAndPaths() throws Exception {
+    var docsRoot = temporaryDirectory.resolve("docs");
+    Files.writeString(docsRoot.resolve("会议记录.md"), "# Notes\ndeployment notes in english\n");
+    assertThat(run("system", "scan").exitCode()).isZero();
+
+    assertThat(paths(search(run("search", "lexical", "deployment", "--no-limit"))))
+        .contains("soma://docs/会议记录.md");
+    assertThat(paths(search(run("search", "lexical", "\"会议记录\"", "--no-limit"))))
+        .contains("soma://docs/会议记录.md");
+    assertThat(paths(search(run("search", "lexical", "deployment -\"会议记录\"", "--no-limit"))))
+        .doesNotContain("soma://docs/会议记录.md");
+  }
+
+  @Test
   void searchesRealVectorsAndRunsTheFullyManualHybridPipeline() throws Exception {
     assertRealVectorSearchUsesEmbeddedIndex();
 
